@@ -1,5 +1,5 @@
 # fly.io-Konfiguration der Test-Webapp. Der App-Name muss bei fly.io einmalig sein.
-app = "flugradar-erstfeld"
+app = "radar-test-viw9sw"
 primary_region = "fra"
 
 [env]

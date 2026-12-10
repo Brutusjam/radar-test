@@ -54,8 +54,8 @@ Einmalig einrichten:
 3. Im GitHub-Repo unter *Settings → Secrets and variables → Actions* zwei Secrets anlegen:
    - `FLY_API_TOKEN`: der Token aus Schritt 2
    - `ACCESS_KEY`: ein selbst gewähltes, langes Passwort für die Vorschau
-4. Falls `flugradar-erstfeld` bei fly.io schon vergeben ist: in `fly.toml` einen anderen App-Namen eintragen.
-5. Workflow starten (Push auf `main` oder *Actions → Run workflow*). Die App ist danach unter `https://<app-name>.fly.dev/preview?key=<ACCESS_KEY>` erreichbar.
+4. Falls `radar-test-viw9sw` bei fly.io schon vergeben ist: in `fly.toml` einen anderen App-Namen eintragen.
+5. Workflow starten (Push auf `main` oder *Actions → Run workflow*). Die App ist danach unter `https://radar-test-viw9sw.fly.dev/preview?key=<ACCESS_KEY>` erreichbar.
 
 ## Was getestet werden soll
 
