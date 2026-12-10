@@ -247,7 +247,10 @@ class Tracker:
                     d['route_note'] = 'Route unplausibel, ausgeblendet'
             if ok:
                 d['kind'] = 'route'
-                d['flight'] = rt.get('flight') or k['cs']
+                fl = rt.get('flight') or ''
+                iata = ((rt.get('airline') or {}).get('iata') or '').upper()
+                # adsbdb liefert teils unvollständige Flugnummern (z. B. «6FQ» statt «V7…»): dann Rufzeichen
+                d['flight'] = fl if iata and fl.upper().startswith(iata) and len(fl) > len(iata) else k['cs']
                 d['airline'] = (rt.get('airline') or {}).get('name')
                 d['from'] = {'iata': o.get('iata') or (o.get('icao') or '')[-3:], 'city': names.city(o.get('iata'), o.get('municipality'))}
                 d['to'] = {'iata': de.get('iata') or (de.get('icao') or '')[-3:], 'city': names.city(de.get('iata'), de.get('municipality'))}

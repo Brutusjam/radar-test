@@ -58,7 +58,7 @@ CITY_BY_IATA = {
     'FRA': 'Frankfurt', 'MUC': 'München', 'BER': 'Berlin', 'HAM': 'Hamburg', 'DUS': 'Düsseldorf', 'CGN': 'Köln',
     'STR': 'Stuttgart', 'NUE': 'Nürnberg', 'HAJ': 'Hannover', 'LEJ': 'Leipzig',
     'VIE': 'Wien', 'SZG': 'Salzburg', 'INN': 'Innsbruck', 'GRZ': 'Graz',
-    'CDG': 'Paris', 'ORY': 'Paris', 'LYS': 'Lyon', 'NCE': 'Nizza', 'MRS': 'Marseille', 'TLS': 'Toulouse', 'BOD': 'Bordeaux',
+    'CDG': 'Paris', 'ORY': 'Paris', 'SXB': 'Strassburg', 'LYS': 'Lyon', 'NCE': 'Nizza', 'MRS': 'Marseille', 'TLS': 'Toulouse', 'BOD': 'Bordeaux',
     'LHR': 'London', 'LGW': 'London', 'STN': 'London', 'LTN': 'London', 'LCY': 'London', 'MAN': 'Manchester',
     'EDI': 'Edinburgh', 'DUB': 'Dublin', 'AMS': 'Amsterdam', 'BRU': 'Brüssel', 'CRL': 'Brüssel', 'LUX': 'Luxemburg',
     'CPH': 'Kopenhagen', 'ARN': 'Stockholm', 'OSL': 'Oslo', 'HEL': 'Helsinki',
@@ -91,7 +91,7 @@ CITY_DE = {
     'Riyadh': 'Riad', 'Jeddah': 'Dschidda', 'Beijing': 'Peking', 'Shanghai': 'Schanghai', 'Tokyo': 'Tokio',
     'Singapore': 'Singapur', 'Hong Kong': 'Hongkong', 'Cape Town': 'Kapstadt', 'Addis Ababa': 'Addis Abeba',
     'Luxembourg': 'Luxemburg', 'Larnaca': 'Larnaka', 'Valletta': 'Malta', 'Corfu': 'Korfu', 'Rhodes': 'Rhodos',
-    'Heraklion': 'Heraklion', 'Seville': 'Sevilla', 'Bale': 'Basel', 'Basel': 'Basel', 'Saint-Louis': 'Basel',
+    'Heraklion': 'Heraklion', 'Seville': 'Sevilla', 'Strasbourg': 'Strassburg', 'Bale': 'Basel', 'Basel': 'Basel', 'Saint-Louis': 'Basel',
 }
 
 
