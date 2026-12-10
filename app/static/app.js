@@ -262,7 +262,7 @@ function renderDetail() {
     lastImg = url;
     if (url) { $('d-img').src = url; $('d-img').alt = `Seitenprofil ${n.type}`; }
     $('d-img').hidden = !url; $('d-noimg').hidden = !!url;
-    $('d-noimg').textContent = url ? '' : `Für ${n.type} gibt es noch kein Profil.`;
+    $('d-noimg').textContent = url ? '' : (n.type_icao ? `Für ${n.type} gibt es noch kein Profil.` : 'Typ unbekannt, kein Profil vorhanden.');
   }
   $('d-note').textContent = n.img ? n.img.note : '';
   $('v-alt').textContent = n.alt_m != null ? fmtInt(n.alt_m) : '–';
