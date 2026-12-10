@@ -225,7 +225,7 @@ function setFlaps(el, text) {
 }
 
 // ---------- Detailansicht ----------
-let lastImg = null;
+let lastImg;  // undefined, damit der erste Aufruf das Bild immer setzt
 function renderDetail() {
   const n = ST && ST.nearest;
   if (!n) return;
@@ -354,7 +354,7 @@ function group(attr, set) {
 }
 group('view', (v) => { viewSel = v; manual = null; });
 group('night', (v) => { nightSel = v; });
-group('src', (v) => { srcSel = v; ST = null; lastOk = 0; started = Date.now(); lastImg = null; $('json').href = `/api/v1/state${v ? `?source=${v}` : ''}`; clearTimeout(pollTimer); poll(); });
+group('src', (v) => { srcSel = v; ST = null; lastOk = 0; started = Date.now(); lastImg = undefined; $('json').href = `/api/v1/state${v ? `?source=${v}` : ''}`; clearTimeout(pollTimer); poll(); });
 
 function fit() {
   const s = Math.min(1, (window.innerWidth - 24) / (W + 22));
