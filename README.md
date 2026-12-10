@@ -1,0 +1,66 @@
+# Flugradar Erstfeld – Test-Webapp
+
+Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt die Daten, rechnet alles aus und liefert dem Display fertige Antworten. Die Vorschau unter `/preview` zeichnet daraus genau das, was später das ESP32 zeichnen soll. Beim Portieren wird nur die Anzeige ersetzt; der Server bleibt.
+
+## Was drin ist
+
+| Teil | Datei |
+|---|---|
+| Endpunkte, Zugangsschlüssel | `app/main.py` |
+| Berechnung von `/api/v1/state` (Höhe, nächstes Flugzeug, Zeiten, Ansicht, Livery-Stufe) | `app/state.py` |
+| Datenquellen adsb.lol, adsbdb, aviationweather.gov | `app/sources.py` |
+| Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
+| Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
+| 20 massstabsgetreue Profile, je neutral und in drei Musterfarben | `app/profiles/` |
+| Browser-Vorschau | `app/static/` |
+
+Die Kantonsgrenze in der Karte ist schematisch; Orte, Pässe und Gipfel liegen an ihrer echten Position. Im fertigen Radar kommen die Grenzen aus swisstopo-Daten.
+
+## Endpunkte
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /preview` | Vorschau im Browser, mit Umschaltern für Ansicht, Nacht und Datenquelle |
+| `GET /api/v1/state` | Kontakte, nächstes Flugzeug, empfohlene Ansicht. `?source=demo` erzwingt Demo-Daten |
+| `GET /api/v1/img/<TYP>_<FARBE>.svg?reg=HB-JCA` | Profilbild, Registrierung auf dem Rumpf |
+| `GET /api/v1/config` | Schwellen, Nachtzeiten, Radar-Massstab |
+| `GET /api/v1/stats` | Gesehene Kombinationen aus Airline und Typ, mit der Livery-Stufe, die heute greift |
+| `POST /api/v1/heartbeat` | Lebenszeichen (für später) |
+| `GET /healthz` | Gesundheitscheck für fly.io, ohne Schlüssel |
+
+## Lokal starten
+
+```bash
+pip install -r requirements.txt
+DATA_SOURCE=demo uvicorn app.main:app --reload --port 8080
+# dann http://localhost:8080/preview öffnen
+pytest -q
+```
+
+Umgebungsvariablen: `DATA_SOURCE` (`live` oder `demo`, Standard `live`), `ACCESS_KEY` (leer = offen), `POLL_S` (Abstand der Abrufe bei adsb.lol, Standard 10 s).
+
+## Zugang
+
+Ist `ACCESS_KEY` gesetzt, braucht jeder Aufruf den Schlüssel: als Header `Authorization: Bearer <key>`, als Cookie oder einmalig im Link `/preview?key=<key>` (danach merkt sich der Browser den Schlüssel 30 Tage).
+
+## Deploy auf fly.io
+
+Jeder Push auf `main` startet `.github/workflows/deploy.yml`: zuerst die Tests, dann `flyctl deploy`. Gebaut wird auf dem Remote-Builder von fly.io.
+
+Einmalig einrichten:
+
+1. Konto bei fly.io anlegen (Zahlungsmittel nötig; eine kleine Maschine, die bei Nichtgebrauch stoppt, kostet wenige Franken im Monat).
+2. Token erstellen: im fly.io-Dashboard unter *Account → Access Tokens* (oder auf dem eigenen Rechner mit `fly auth token`).
+3. Im GitHub-Repo unter *Settings → Secrets and variables → Actions* zwei Secrets anlegen:
+   - `FLY_API_TOKEN`: der Token aus Schritt 2
+   - `ACCESS_KEY`: ein selbst gewähltes, langes Passwort für die Vorschau
+4. Falls `flugradar-erstfeld` bei fly.io schon vergeben ist: in `fly.toml` einen anderen App-Namen eintragen.
+5. Workflow starten (Push auf `main` oder *Actions → Run workflow*). Die App ist danach unter `https://<app-name>.fly.dev/preview?key=<ACCESS_KEY>` erreichbar.
+
+## Was getestet werden soll
+
+- Stimmen Höhe, Geschwindigkeit, Distanz und Richtung mit Flightradar24 überein? Höhe auf ± 30 m.
+- Wie oft fehlen Routen bei adsbdb, wie oft sind sie falsch?
+- Wie gut treffen die geschätzten Zeiten?
+- Wie oft wechselt die Ansicht, und ist die Schwelle von 15 km richtig?
+- Welche Kombinationen aus Airline und Typ kommen über Erstfeld am häufigsten vor (`/api/v1/stats`)?

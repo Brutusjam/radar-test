@@ -1,0 +1,102 @@
+{
+ "A223": {
+  "name": "Airbus A220-300",
+  "length": 38.69,
+  "span": 35.1
+ },
+ "A319": {
+  "name": "Airbus A319",
+  "length": 33.84,
+  "span": 34.1
+ },
+ "A320": {
+  "name": "Airbus A320",
+  "length": 37.57,
+  "span": 34.1
+ },
+ "A320N": {
+  "name": "Airbus A320neo",
+  "length": 37.57,
+  "span": 35.8
+ },
+ "A321": {
+  "name": "Airbus A321",
+  "length": 44.51,
+  "span": 34.1
+ },
+ "A21N": {
+  "name": "Airbus A321neo",
+  "length": 44.51,
+  "span": 35.8
+ },
+ "A333": {
+  "name": "Airbus A330-300",
+  "length": 63.67,
+  "span": 60.3
+ },
+ "A339": {
+  "name": "Airbus A330-900",
+  "length": 63.66,
+  "span": 64.0
+ },
+ "A359": {
+  "name": "Airbus A350-900",
+  "length": 66.8,
+  "span": 64.75
+ },
+ "A35K": {
+  "name": "Airbus A350-1000",
+  "length": 73.79,
+  "span": 64.75
+ },
+ "B738": {
+  "name": "Boeing 737-800",
+  "length": 39.47,
+  "span": 35.79
+ },
+ "B38M": {
+  "name": "Boeing 737 MAX 8",
+  "length": 39.47,
+  "span": 35.92
+ },
+ "B789": {
+  "name": "Boeing 787-9",
+  "length": 62.81,
+  "span": 60.12
+ },
+ "B77W": {
+  "name": "Boeing 777-300ER",
+  "length": 73.86,
+  "span": 64.8
+ },
+ "E190": {
+  "name": "Embraer 190",
+  "length": 36.24,
+  "span": 28.72
+ },
+ "E290": {
+  "name": "Embraer 190-E2",
+  "length": 36.24,
+  "span": 33.72
+ },
+ "E295": {
+  "name": "Embraer 195-E2",
+  "length": 41.6,
+  "span": 35.12
+ },
+ "CRJ9": {
+  "name": "Bombardier CRJ900",
+  "length": 36.24,
+  "span": 24.85
+ },
+ "DH8D": {
+  "name": "De Havilland Dash 8-400",
+  "length": 32.81,
+  "span": 28.42
+ },
+ "PC24": {
+  "name": "Pilatus PC-24",
+  "length": 16.8,
+  "span": 17.0
+ }
+}

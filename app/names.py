@@ -1,0 +1,142 @@
+"""Deutsche Anzeigetexte: Typnamen, Städte, Airline-Farben, Helikopter."""
+
+# ICAO-Typcode -> lesbarer Name (die häufigsten Typen über der Zentralschweiz)
+TYPE_NAMES = {
+    'A318': 'Airbus A318', 'A319': 'Airbus A319', 'A320': 'Airbus A320', 'A321': 'Airbus A321',
+    'A19N': 'Airbus A319neo', 'A20N': 'Airbus A320neo', 'A21N': 'Airbus A321neo',
+    'BCS1': 'Airbus A220-100', 'BCS3': 'Airbus A220-300',
+    'A332': 'Airbus A330-200', 'A333': 'Airbus A330-300', 'A338': 'Airbus A330-800', 'A339': 'Airbus A330-900',
+    'A343': 'Airbus A340-300', 'A346': 'Airbus A340-600', 'A359': 'Airbus A350-900', 'A35K': 'Airbus A350-1000',
+    'A388': 'Airbus A380',
+    'B737': 'Boeing 737-700', 'B738': 'Boeing 737-800', 'B739': 'Boeing 737-900',
+    'B37M': 'Boeing 737 MAX 7', 'B38M': 'Boeing 737 MAX 8', 'B39M': 'Boeing 737 MAX 9', 'B3XM': 'Boeing 737 MAX 10',
+    'B752': 'Boeing 757-200', 'B763': 'Boeing 767-300', 'B764': 'Boeing 767-400',
+    'B772': 'Boeing 777-200', 'B77L': 'Boeing 777-200LR', 'B77W': 'Boeing 777-300ER', 'B778': 'Boeing 777-8', 'B779': 'Boeing 777-9',
+    'B788': 'Boeing 787-8', 'B789': 'Boeing 787-9', 'B78X': 'Boeing 787-10', 'B744': 'Boeing 747-400', 'B748': 'Boeing 747-8',
+    'E170': 'Embraer 170', 'E75L': 'Embraer 175', 'E75S': 'Embraer 175', 'E190': 'Embraer 190', 'E195': 'Embraer 195',
+    'E290': 'Embraer 190-E2', 'E295': 'Embraer 195-E2',
+    'CRJ7': 'Bombardier CRJ700', 'CRJ9': 'Bombardier CRJ900', 'CRJX': 'Bombardier CRJ1000',
+    'AT45': 'ATR 42-500', 'AT46': 'ATR 42-600', 'AT75': 'ATR 72-500', 'AT76': 'ATR 72-600', 'DH8D': 'De Havilland Dash 8-400',
+    'PC24': 'Pilatus PC-24', 'PC12': 'Pilatus PC-12', 'PC6T': 'Pilatus PC-6 Porter', 'PC7': 'Pilatus PC-7', 'PC21': 'Pilatus PC-21',
+    'C25A': 'Cessna Citation CJ2', 'C25B': 'Cessna Citation CJ3', 'C25C': 'Cessna Citation CJ4', 'C56X': 'Cessna Citation Excel',
+    'C68A': 'Cessna Citation Latitude', 'C700': 'Cessna Citation Longitude', 'C510': 'Cessna Citation Mustang',
+    'E55P': 'Embraer Phenom 300', 'E50P': 'Embraer Phenom 100', 'E545': 'Embraer Legacy 450', 'E550': 'Embraer Praetor 600',
+    'GLF5': 'Gulfstream G550', 'GLF6': 'Gulfstream G650', 'GL5T': 'Bombardier Global 5000', 'GLEX': 'Bombardier Global Express',
+    'GL7T': 'Bombardier Global 7500', 'CL35': 'Bombardier Challenger 350', 'CL60': 'Bombardier Challenger 600',
+    'F2TH': 'Dassault Falcon 2000', 'FA7X': 'Dassault Falcon 7X', 'FA8X': 'Dassault Falcon 8X', 'F900': 'Dassault Falcon 900',
+    'LJ45': 'Learjet 45', 'LJ75': 'Learjet 75', 'BE20': 'Beechcraft King Air 200', 'BE9L': 'Beechcraft King Air 90',
+    'C172': 'Cessna 172', 'C182': 'Cessna 182', 'C208': 'Cessna Caravan', 'P28A': 'Piper PA-28', 'DA40': 'Diamond DA40',
+    'DA42': 'Diamond DA42', 'SR22': 'Cirrus SR22', 'TBM9': 'Daher TBM 900', 'TBM8': 'Daher TBM 850',
+    'EC35': 'Airbus H135', 'EC45': 'Airbus H145', 'H145': 'Airbus H145', 'EC30': 'Airbus H130', 'AS50': 'Airbus H125',
+    'EC55': 'Airbus H155', 'EC75': 'Airbus H175', 'AS32': 'Airbus Super Puma', 'A109': 'Leonardo AW109',
+    'A169': 'Leonardo AW169', 'A139': 'Leonardo AW139', 'B06': 'Bell 206', 'B407': 'Bell 407', 'R44': 'Robinson R44',
+    'R66': 'Robinson R66', 'EC20': 'Airbus H120',
+    'F35': 'Lockheed Martin F-35', 'FA18': 'Boeing F/A-18 Hornet', 'C130': 'Lockheed C-130 Hercules', 'A400': 'Airbus A400M',
+}
+
+HELI_TYPES = {'EC35', 'EC45', 'H145', 'EC30', 'AS50', 'EC55', 'EC75', 'AS32', 'A109', 'A169', 'A139',
+              'B06', 'B407', 'R44', 'R66', 'EC20', 'H160', 'AS65', 'S76'}
+
+# Typische Reisegeschwindigkeit in km/h für die Schätzung der Flugzeit
+def cruise_kmh(icao_type: str, heli: bool) -> float:
+    if heli:
+        return 230
+    t = icao_type or ''
+    if t.startswith(('AT4', 'AT7', 'DH8', 'PC12', 'PC6', 'BE', 'C208', 'TBM')):
+        return 500
+    if t.startswith(('C1', 'P28', 'DA4', 'SR2')):
+        return 230
+    return 800
+
+# Flughafen (IATA) -> deutscher Stadtname. Vorrang vor dem Ort aus adsbdb,
+# weil adsbdb oft die Gemeinde des Flughafens liefert (MXP -> «Ferno»).
+CITY_BY_IATA = {
+    'ZRH': 'Zürich', 'GVA': 'Genf', 'BSL': 'Basel', 'MLH': 'Basel', 'BRN': 'Bern', 'LUG': 'Lugano', 'SIR': 'Sitten',
+    'MXP': 'Mailand', 'LIN': 'Mailand', 'BGY': 'Bergamo', 'FCO': 'Rom', 'CIA': 'Rom', 'NAP': 'Neapel', 'VCE': 'Venedig',
+    'FLR': 'Florenz', 'PSA': 'Pisa', 'BLQ': 'Bologna', 'TRN': 'Turin', 'GOA': 'Genua', 'CTA': 'Catania', 'PMO': 'Palermo',
+    'BRI': 'Bari', 'CAG': 'Cagliari', 'OLB': 'Olbia', 'VRN': 'Verona',
+    'FRA': 'Frankfurt', 'MUC': 'München', 'BER': 'Berlin', 'HAM': 'Hamburg', 'DUS': 'Düsseldorf', 'CGN': 'Köln',
+    'STR': 'Stuttgart', 'NUE': 'Nürnberg', 'HAJ': 'Hannover', 'LEJ': 'Leipzig',
+    'VIE': 'Wien', 'SZG': 'Salzburg', 'INN': 'Innsbruck', 'GRZ': 'Graz',
+    'CDG': 'Paris', 'ORY': 'Paris', 'LYS': 'Lyon', 'NCE': 'Nizza', 'MRS': 'Marseille', 'TLS': 'Toulouse', 'BOD': 'Bordeaux',
+    'LHR': 'London', 'LGW': 'London', 'STN': 'London', 'LTN': 'London', 'LCY': 'London', 'MAN': 'Manchester',
+    'EDI': 'Edinburgh', 'DUB': 'Dublin', 'AMS': 'Amsterdam', 'BRU': 'Brüssel', 'CRL': 'Brüssel', 'LUX': 'Luxemburg',
+    'CPH': 'Kopenhagen', 'ARN': 'Stockholm', 'OSL': 'Oslo', 'HEL': 'Helsinki',
+    'MAD': 'Madrid', 'BCN': 'Barcelona', 'PMI': 'Palma', 'AGP': 'Málaga', 'ALC': 'Alicante', 'VLC': 'Valencia',
+    'IBZ': 'Ibiza', 'LIS': 'Lissabon', 'OPO': 'Porto', 'FAO': 'Faro', 'LPA': 'Gran Canaria', 'TFS': 'Teneriffa',
+    'ATH': 'Athen', 'SKG': 'Thessaloniki', 'HER': 'Heraklion', 'RHO': 'Rhodos', 'JMK': 'Mykonos', 'JTR': 'Santorin',
+    'CFU': 'Korfu', 'IST': 'Istanbul', 'SAW': 'Istanbul', 'AYT': 'Antalya', 'ADB': 'Izmir', 'ESB': 'Ankara',
+    'PRG': 'Prag', 'WAW': 'Warschau', 'KRK': 'Krakau', 'BUD': 'Budapest', 'OTP': 'Bukarest', 'SOF': 'Sofia',
+    'BEG': 'Belgrad', 'ZAG': 'Zagreb', 'LJU': 'Ljubljana', 'SPU': 'Split', 'DBV': 'Dubrovnik', 'TIA': 'Tirana',
+    'SKP': 'Skopje', 'PRN': 'Pristina', 'MLA': 'Malta', 'LCA': 'Larnaka', 'PFO': 'Paphos',
+    'TLV': 'Tel Aviv', 'CAI': 'Kairo', 'HRG': 'Hurghada', 'SSH': 'Scharm el-Scheich', 'TUN': 'Tunis', 'DJE': 'Djerba',
+    'CMN': 'Casablanca', 'RAK': 'Marrakesch', 'ALG': 'Algier',
+    'DXB': 'Dubai', 'AUH': 'Abu Dhabi', 'DOH': 'Doha', 'BAH': 'Bahrain', 'KWI': 'Kuwait', 'RUH': 'Riad', 'JED': 'Dschidda',
+    'AMM': 'Amman', 'BEY': 'Beirut', 'TBS': 'Tiflis', 'EVN': 'Eriwan', 'GYD': 'Baku',
+    'DEL': 'Delhi', 'BOM': 'Mumbai', 'BKK': 'Bangkok', 'SIN': 'Singapur', 'HKG': 'Hongkong', 'PEK': 'Peking',
+    'PVG': 'Schanghai', 'NRT': 'Tokio', 'HND': 'Tokio', 'ICN': 'Seoul',
+    'JFK': 'New York', 'EWR': 'New York', 'BOS': 'Boston', 'IAD': 'Washington', 'ORD': 'Chicago', 'MIA': 'Miami',
+    'YUL': 'Montreal', 'YYZ': 'Toronto', 'SFO': 'San Francisco', 'LAX': 'Los Angeles',
+    'JNB': 'Johannesburg', 'CPT': 'Kapstadt', 'NBO': 'Nairobi', 'ADD': 'Addis Abeba',
+}
+
+# Gemeindename aus adsbdb -> deutscher Name (Rückfall, wenn der IATA-Code fehlt)
+CITY_DE = {
+    'Zurich': 'Zürich', 'Geneva': 'Genf', 'Milan': 'Mailand', 'Rome': 'Rom', 'Munich': 'München', 'Vienna': 'Wien',
+    'Brussels': 'Brüssel', 'Lisbon': 'Lissabon', 'Copenhagen': 'Kopenhagen', 'Prague': 'Prag', 'Warsaw': 'Warschau',
+    'Athens': 'Athen', 'Venice': 'Venedig', 'Naples': 'Neapel', 'Florence': 'Florenz', 'Turin': 'Turin',
+    'Cologne': 'Köln', 'Nuremberg': 'Nürnberg', 'Belgrade': 'Belgrad', 'Bucharest': 'Bukarest', 'Moscow': 'Moskau',
+    'Cairo': 'Kairo', 'Tel Aviv-Yafo': 'Tel Aviv', 'Tel Aviv': 'Tel Aviv', 'Nice': 'Nizza', 'Genoa': 'Genua',
+    'Krakow': 'Krakau', 'Tbilisi': 'Tiflis', 'Yerevan': 'Eriwan', 'Algiers': 'Algier', 'Marrakech': 'Marrakesch',
+    'Riyadh': 'Riad', 'Jeddah': 'Dschidda', 'Beijing': 'Peking', 'Shanghai': 'Schanghai', 'Tokyo': 'Tokio',
+    'Singapore': 'Singapur', 'Hong Kong': 'Hongkong', 'Cape Town': 'Kapstadt', 'Addis Ababa': 'Addis Abeba',
+    'Luxembourg': 'Luxemburg', 'Larnaca': 'Larnaka', 'Valletta': 'Malta', 'Corfu': 'Korfu', 'Rhodes': 'Rhodos',
+    'Heraklion': 'Heraklion', 'Seville': 'Sevilla', 'Bale': 'Basel', 'Basel': 'Basel', 'Saint-Louis': 'Basel',
+}
+
+
+def city(iata: str | None, municipality: str | None) -> str:
+    if iata and iata in CITY_BY_IATA:
+        return CITY_BY_IATA[iata]
+    if municipality:
+        return CITY_DE.get(municipality, municipality)
+    return iata or ''
+
+
+def type_name(icao_type: str | None, fallback: str | None = None) -> str:
+    if icao_type and icao_type in TYPE_NAMES:
+        return TYPE_NAMES[icao_type]
+    return fallback or icao_type or 'Unbekannter Typ'
+
+
+# Profile (Seitenansichten) pro ICAO-Typcode
+PROFILE_BY_TYPE = {
+    'BCS3': 'A223', 'A319': 'A319', 'A320': 'A320', 'A20N': 'A320N', 'A321': 'A321', 'A21N': 'A21N',
+    'A333': 'A333', 'A339': 'A339', 'A359': 'A359', 'A35K': 'A35K', 'B738': 'B738', 'B38M': 'B38M',
+    'B789': 'B789', 'B77W': 'B77W', 'E190': 'E190', 'E290': 'E290', 'E295': 'E295', 'CRJ9': 'CRJ9',
+    'DH8D': 'DH8D', 'PC24': 'PC24',
+}
+
+# Familien für Livery-Stufe 3 (z. B. EZY_A320F gilt für A319, A320, A321 mit und ohne neo)
+FAMILY = {
+    'A318': 'A320F', 'A319': 'A320F', 'A320': 'A320F', 'A321': 'A320F', 'A19N': 'A320F', 'A20N': 'A320F', 'A21N': 'A320F',
+    'BCS1': 'A220F', 'BCS3': 'A220F', 'A332': 'A330F', 'A333': 'A330F', 'A338': 'A330F', 'A339': 'A330F',
+    'A359': 'A350F', 'A35K': 'A350F', 'B737': 'B737F', 'B738': 'B737F', 'B739': 'B737F', 'B37M': 'B737F',
+    'B38M': 'B737F', 'B39M': 'B737F', 'B788': 'B787F', 'B789': 'B787F', 'B78X': 'B787F',
+    'E170': 'E1F', 'E75L': 'E1F', 'E190': 'E1F', 'E195': 'E1F', 'E290': 'E2F', 'E295': 'E2F',
+}
+
+# Musterfarben (ohne Logos) für Stufe 4: Airline-ICAO -> Farbschema der Profile
+SCHEME_BY_AIRLINE = {
+    'SWR': 'SWR', 'AUA': 'SWR',
+    'EZY': 'EZY', 'EJU': 'EZY', 'EZS': 'EZY',
+    'DLH': 'DLH', 'CLH': 'DLH',
+}
+SCHEME_TEXT = {'SWR': 'Rot/Weiss', 'EZY': 'Orange/Weiss', 'DLH': 'Blau/Weiss'}
+
+
+def airline_icao(callsign: str | None) -> str | None:
+    """Airline-Code aus dem Rufzeichen (SWR92C -> SWR). Nur wenn drei Buchstaben und dann eine Ziffer folgen."""
+    if callsign and len(callsign) >= 4 and callsign[:3].isalpha() and callsign[3].isdigit():
+        return callsign[:3].upper()
+    return None

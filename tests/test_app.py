@@ -1,0 +1,137 @@
+import asyncio
+import importlib
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import geo, names, state
+from app.demo import DemoSource
+
+ERST = (46.8189, 8.6503)
+
+
+def test_xy_altdorf():
+    # Altdorf liegt knapp 7 km nördlich von Erstfeld
+    x, y = geo.xy_km(*ERST, 46.8806, 8.6442)
+    assert -0.7 < x < -0.2 and 6.6 < y < 7.1
+
+
+def test_sector():
+    assert geo.sector(0) == 'N' and geo.sector(44) == 'NO' and geo.sector(181) == 'S' and geo.sector(316) == 'NW'
+
+
+def test_altitude_gps_and_baro():
+    assert state.altitude_m({'alt_geom': 10000, 'alt_baro': 9800}, 1013.25) == pytest.approx(3048 - 49, abs=1)
+    # ohne GPS: Druckhöhe + (QNH - 1013,25) * 8,3 m
+    assert state.altitude_m({'alt_baro': 10000}, 1023.25) == pytest.approx(3048 + 83, abs=1)
+    assert state.altitude_m({'alt_baro': 'ground'}, 1013) is None
+
+
+def test_trend():
+    assert state.trend({'geom_rate': 800}) == 'steigt'
+    assert state.trend({'baro_rate': -1200}) == 'sinkt'
+    assert state.trend({'geom_rate': 100}) == 'reiseflug'
+
+
+def test_cross_track_route_zrh_fco():
+    xt, at = geo.cross_track_km(47.4647, 8.5492, 41.8003, 12.2389, *ERST)
+    assert xt < 40 and 50 < at < 120
+
+
+def test_city_names():
+    assert names.city('MXP', 'Ferno') == 'Mailand'
+    assert names.city(None, 'Geneva') == 'Genf'
+    assert names.city('XXX', 'Somewhere') == 'Somewhere'
+
+
+def test_resolve_img_stages():
+    assert state.resolve_img('HB-JCA', 'SWR', 'BCS3')['stage'] == 4
+    assert state.resolve_img(None, 'KLM', 'B738')['stage'] == 5
+    assert state.resolve_img(None, 'SWR', 'C172') is None
+
+
+def test_in_window():
+    assert state.in_window('00:30', '00:00', '06:00') and not state.in_window('06:00', '00:00', '06:00')
+    assert state.in_window('23:30', '22:00', '06:00') and state.in_window('05:59', '22:00', '06:00')
+
+
+def test_demo_state():
+    t = state.Tracker('erstfeld', DemoSource(*ERST), 0)
+    s = asyncio.run(t.state())
+    assert s['count'] > 3 and s['source'] == 'demo'
+    assert sum(c['label'] for c in s['contacts']) <= 5
+    n = s['nearest']
+    airborne = [c for c in s['contacts'] if not c['ground']]
+    assert n and n['dir'] in geo.DIRS and n['dist_km'] == min(c['dist_km'] for c in airborne)
+    if n['kind'] == 'route':
+        assert n['from']['city'] and n['to']['city'] and n['remaining_min'] > 0
+
+
+def _client(monkeypatch, key=''):
+    monkeypatch.setenv('DATA_SOURCE', 'demo')
+    monkeypatch.setenv('ACCESS_KEY', key)
+    from app import main
+    importlib.reload(main)
+    return TestClient(main.app)
+
+
+def test_api_open(monkeypatch):
+    c = _client(monkeypatch)
+    assert c.get('/healthz').json()['ok']
+    s = c.get('/api/v1/state').json()
+    assert s['v'] == 1 and 'contacts' in s
+    r = c.get('/api/v1/img/A223_SWR.svg?reg=HB-JCA')
+    assert r.status_code == 200 and 'HB-JCA' in r.text and '@@REG@@' not in r.text
+    assert c.get('/api/v1/img/../main.svg').status_code == 404
+    assert c.get('/api/v1/config').json()['near_km'] == 15.0
+
+
+def test_api_key(monkeypatch):
+    c = _client(monkeypatch, 'geheim123')
+    assert c.get('/api/v1/state').status_code == 401
+    assert c.get('/api/v1/state', headers={'Authorization': 'Bearer geheim123'}).status_code == 200
+    assert c.get('/healthz').status_code == 200
+    r = c.get('/preview?key=geheim123', follow_redirects=False)
+    assert r.status_code == 303 and 'fr_key' in r.headers.get('set-cookie', '')
+
+
+def test_live_source_parsing():
+    """Antworten im Format von adsb.lol, adsbdb und aviationweather.gov (nachgebildet, ohne Netz)."""
+    import httpx
+    from app.sources import LiveSource
+
+    def handler(req: httpx.Request):
+        u = str(req.url)
+        if 'adsb.lol' in u:
+            return httpx.Response(200, json={'now': 1765372800000, 'ac': [
+                {'hex': '4b1a01', 'flight': 'SWR1730 ', 'r': 'HB-JCA', 't': 'BCS3', 'category': 'A3',
+                 'lat': 46.88, 'lon': 8.62, 'alt_baro': 24000, 'alt_geom': 24300, 'gs': 430, 'track': 154,
+                 'geom_rate': 1800, 'seen_pos': 1.2},
+                {'hex': '4b0000', 'flight': 'HBZZZ', 'r': 'HB-ZZZ', 't': 'EC35', 'category': 'A7',
+                 'lat': 46.70, 'lon': 8.70, 'alt_baro': 'ground', 'seen_pos': 3}]})
+        if '/v0/callsign/SWR1730' in u:
+            return httpx.Response(200, json={'response': {'flightroute': {
+                'callsign': 'SWR1730', 'callsign_iata': 'LX1730',
+                'airline': {'name': 'Swiss International Air Lines', 'icao': 'SWR', 'iata': 'LX'},
+                'origin': {'iata_code': 'ZRH', 'icao_code': 'LSZH', 'municipality': 'Zurich', 'latitude': 47.4647, 'longitude': 8.5492},
+                'destination': {'iata_code': 'FCO', 'icao_code': 'LIRF', 'municipality': 'Rome', 'latitude': 41.8003, 'longitude': 12.2389}}}})
+        if '/v0/aircraft/' in u:
+            return httpx.Response(200, json={'response': {'aircraft': {
+                'registration': 'HB-JCA', 'icao_type': 'BCS3', 'type': 'A220-300', 'manufacturer': 'Airbus',
+                'registered_owner': 'Swiss International Air Lines'}}})
+        if 'aviationweather' in u:
+            return httpx.Response(200, json=[{'icaoId': 'LSZH', 'altim': 1021}])
+        return httpx.Response(404, json={'response': 'unknown callsign'})
+
+    src = LiveSource()
+    src.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    t = state.Tracker('erstfeld', src, 0)
+    s = asyncio.run(t.state())
+    assert s['count'] == 2 and s['qnh'] == 1021
+    n = s['nearest']
+    assert n['cs'] == 'SWR1730' and n['flight'] == 'LX1730' and n['kind'] == 'route'
+    assert n['from'] == {'iata': 'ZRH', 'city': 'Zürich'} and n['to'] == {'iata': 'FCO', 'city': 'Rom'}
+    assert n['type'] == 'Airbus A220-300' and n['img']['stage'] == 4 and n['trend'] == 'steigt'
+    assert n['alt_m'] == round((24300 * 0.3048 - 49) / 10) * 10
+    heli = [c for c in s['contacts'] if c['id'] == '4b0000'][0]
+    assert heli['ground'] and heli['heli'] and not heli['label']

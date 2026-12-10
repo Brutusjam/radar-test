@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flugradar Erstfeld – Vorschau</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main id="stage">
+  <div id="screen" role="img" aria-label="Vorschau des 7-Zoll-Displays, 1024 mal 600 Pixel">
+    <!-- Radar -->
+    <section id="radar" class="view">
+      <canvas id="map" width="1024" height="600"></canvas>
+      <canvas id="air" width="1024" height="600"></canvas>
+      <div class="pill tl">RADAR · <span id="r-site">ERSTFELD</span></div>
+      <div class="pill tr"><span id="r-dot" class="dot"></span><span id="r-live">LIVE · --:--</span></div>
+      <div class="rfoot">
+        <div class="pill legend">
+          <div class="lg-t">HÖHE</div>
+          <div class="lg-bar"></div>
+          <div class="lg-s"><span>0</span><span>6'000</span><span>12'000 m</span></div>
+        </div>
+        <div class="pill info" id="r-info">Warte auf Daten …</div>
+        <div class="pill scale">
+          <div class="sc"><div class="sc-bar"></div><div class="sc-t">10 km</div></div>
+          <div class="north">N ↑</div>
+        </div>
+      </div>
+      <div id="offline" hidden>
+        <div class="off-clock" id="off-clock">--:--</div>
+        <div class="off-t">Keine Verbindung, versuche es erneut</div>
+        <div class="off-s" id="off-s"></div>
+      </div>
+    </section>
+
+    <!-- Nächstes Flugzeug -->
+    <section id="detail" class="view" hidden>
+      <div class="d-head"><div>Der Himmel über <span id="d-site">Erstfeld</span></div><div id="d-live">Live --:--</div></div>
+
+      <div id="d-route" class="d-route">
+        <div class="d-ap"><div class="flaps big" id="f-from"></div><div class="d-city" id="c-from"></div></div>
+        <svg width="44" height="94" viewBox="0 0 44 94" aria-hidden="true"><path d="M4 47 H38 M28 37 L38 47 L28 57" fill="none" stroke="#1d1d1b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="d-ap"><div class="flaps big" id="f-to"></div><div class="d-city" id="c-to"></div></div>
+        <div class="d-prog">
+          <div class="d-pt"><div><b id="p-el">–</b> unterwegs</div><div>noch <b id="p-rem">–</b></div></div>
+          <div class="d-bar"><div class="d-track"></div><div class="d-done" id="p-done"></div><div class="d-start"></div><div class="d-end"></div>
+            <svg id="p-plane" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12 L14 10 L10 3 H8 L10 10 L5 10 L3 7 H2 L3 12 L2 17 H3 L5 14 L10 14 L8 21 H10 L14 14 L21 12 Z" fill="#1d1d1b"/></svg></div>
+          <div class="d-pl"><div id="p-dep"></div><div id="p-arr"></div></div>
+        </div>
+      </div>
+
+      <div id="d-noroute" class="d-noroute" hidden>
+        <div class="nr-kind" id="nr-kind">Ohne Route</div>
+        <div class="nr-type" id="nr-type"></div>
+        <div class="nr-sub" id="nr-sub"></div>
+      </div>
+
+      <div class="d-flight"><div class="flaps mid" id="f-flight"></div><div class="d-desc" id="d-desc"></div></div>
+
+      <div class="d-img">
+        <img id="d-img" alt="" width="840" height="250">
+        <div class="d-noimg" id="d-noimg" hidden></div>
+        <div class="d-note" id="d-note"></div>
+      </div>
+
+      <div class="d-foot">
+        <div class="d-val"><div class="flaps sm" id="f-alt"></div><div class="d-lbl" id="d-trend"></div></div>
+        <div class="d-val"><div class="flaps sm" id="f-spd"></div></div>
+        <div class="d-val"><div class="flaps sm" id="f-dist"></div><div class="d-lbl">entfernt</div></div>
+        <div class="d-dir"><div id="d-dirt">–</div>
+          <svg width="46" height="52" viewBox="-23 -29 46 52" aria-hidden="true"><text x="0" y="-19" text-anchor="middle" font-size="11" font-weight="700" fill="#1d1d1b" font-family="Inter, sans-serif">N</text><circle r="20" fill="none" stroke="#1d1d1b" stroke-width="2.2"/><g id="d-needle"><path d="M0 -15 L4 -6 L1.4 -6 L1.4 9 L-1.4 9 L-1.4 -6 L-4 -6 Z" fill="#1d1d1b"/></g></svg>
+        </div>
+      </div>
+    </section>
+
+    <div id="dim"></div>
+  </div>
+</main>
+
+<nav id="controls" aria-label="Steuerung der Vorschau">
+  <div class="grp"><span>Ansicht</span>
+    <button data-view="auto" class="on">Automatisch</button><button data-view="radar">Radar</button><button data-view="nearest">Nächstes</button></div>
+  <div class="grp"><span>Nacht</span>
+    <button data-night="auto" class="on">Automatisch</button><button data-night="on">Ein</button><button data-night="off">Aus</button></div>
+  <div class="grp"><span>Daten</span>
+    <button data-src="" class="on">Server</button><button data-src="live">Live</button><button data-src="demo">Demo</button></div>
+  <div class="status" id="status">–</div>
+  <a id="json" href="/api/v1/state" target="_blank" rel="noopener">JSON</a>
+</nav>
+<p class="hint">Antippen des Bildschirms wechselt zwischen Radar und Detailansicht; nach 2 Minuten gilt wieder die Automatik.</p>
+<script src="/static/app.js"></script>
+</body>
+</html>
