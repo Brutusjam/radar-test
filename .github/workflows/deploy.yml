@@ -27,10 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - name: App anlegen, falls es sie noch nicht gibt
-        run: |
-          APP=$(sed -n 's/^app = "\(.*\)"/\1/p' fly.toml)
-          flyctl status --app "$APP" >/dev/null 2>&1 || flyctl apps create "$APP" --org personal
+      - name: App prüfen (die App wird einmalig mit «fly apps create» angelegt)
+        run: flyctl status || echo "::warning::flyctl status fehlgeschlagen – gibt es die App aus fly.toml?"
       - name: Zugangsschlüssel übernehmen
         run: |
           if [ -n "$ACCESS_KEY" ]; then flyctl secrets set ACCESS_KEY="$ACCESS_KEY" --stage; fi
