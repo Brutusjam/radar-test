@@ -241,10 +241,22 @@ function renderDetail() {
   } else {
     $('nr-kind').textContent = n.heli ? 'Helikopter · ohne Route' : (n.route_note || 'Ohne Route');
     $('nr-type').textContent = n.type;
-    $('nr-sub').textContent = [n.reg, n.operator || n.airline].filter(Boolean).join(' · ');
+    $('nr-sub').textContent = '';
   }
-  setFlaps($('f-flight'), (n.flight || n.cs).slice(0, 8));
-  $('d-desc').textContent = route ? [n.airline, n.type, n.reg].filter(Boolean).join(', ') : 'Rufzeichen';
+  const esc2 = (t) => esc(t || '');
+  const parts = [];
+  if (route && n.flight && n.flight !== n.cs) parts.push(`Flug ${n.flight.replace(/^([A-Z0-9]{2})(\d)/, '$1 $2')}`);
+  parts.push(`Rufzeichen ${n.cs}`);
+  if (n.reg) parts.push(n.reg);
+  if (route) {
+    const air = n.airline_short || n.airline;
+    $('d-title').innerHTML = air ? `${esc2(air)} · <span class="t">${esc2(n.type)}</span>` : `<span class="t">${esc2(n.type)}</span>`;
+  } else {
+    $('d-title').innerHTML = n.operator ? `<span class="t">${esc2(n.operator)}</span>` : '';
+  }
+  $('d-sub').textContent = parts.join(' · ');
+  if ($('d-logo').dataset.src !== (n.logo || '')) { $('d-logo').dataset.src = n.logo || ''; if (n.logo) $('d-logo').src = n.logo; }
+  $('d-logo').hidden = !n.logo;
   const url = n.img ? n.img.url : null;
   if (url !== lastImg) {
     lastImg = url;
@@ -253,10 +265,10 @@ function renderDetail() {
     $('d-noimg').textContent = url ? '' : `Für ${n.type} gibt es noch kein Profil.`;
   }
   $('d-note').textContent = n.img ? n.img.note : '';
-  setFlaps($('f-alt'), n.alt_m != null ? `${fmtInt(n.alt_m)} M` : '–');
-  $('d-trend').textContent = TREND[n.trend] || '';
-  setFlaps($('f-spd'), n.gs_kmh != null ? `${n.gs_kmh} KM/H` : '–');
-  setFlaps($('f-dist'), `${fmtKm(n.dist_km)} KM`);
+  $('v-alt').textContent = n.alt_m != null ? fmtInt(n.alt_m) : '–';
+  $('d-trend').textContent = n.trend === 'steigt' ? 'Höhe · im Steigflug' : n.trend === 'sinkt' ? 'Höhe · im Sinkflug' : 'Höhe';
+  $('v-spd').textContent = n.gs_kmh != null ? n.gs_kmh : '–';
+  $('v-dist').textContent = fmtKm(n.dist_km);
   $('d-dirt').textContent = n.dir;
   $('d-needle').style.transform = `rotate(${n.bearing}deg)`;
 }

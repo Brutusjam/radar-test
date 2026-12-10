@@ -132,6 +132,16 @@ def test_live_source_parsing():
     assert n['cs'] == 'SWR1730' and n['flight'] == 'LX1730' and n['kind'] == 'route'
     assert n['from'] == {'iata': 'ZRH', 'city': 'Zürich'} and n['to'] == {'iata': 'FCO', 'city': 'Rom'}
     assert n['type'] == 'Airbus A220-300' and n['img']['stage'] == 4 and n['trend'] == 'steigt'
+    assert n['airline_short'] == 'Swiss' and n['logo'] == '/api/v1/logo/SWR.svg'
     assert n['alt_m'] == round((24300 * 0.3048 - 49) / 10) * 10
     heli = [c for c in s['contacts'] if c['id'] == '4b0000'][0]
     assert heli['ground'] and heli['heli'] and not heli['label']
+
+
+def test_logo(monkeypatch):
+    c = _client(monkeypatch)
+    r = c.get('/api/v1/logo/SWR.svg')
+    assert r.status_code == 200 and '<svg' in r.text
+    r = c.get('/api/v1/logo/VOE.svg')
+    assert r.status_code == 200 and 'VOE' in r.text
+    assert c.get('/api/v1/logo/x1.svg').status_code == 404

@@ -267,6 +267,9 @@ class Tracker:
         if not d['airline'] and d['kind'] == 'noroute':
             d['airline'] = info.get('owner')
         d['img'] = resolve_img(reg, al, typ)
+        full = d['airline']
+        d['airline_short'] = names.AIRLINE_SHORT.get(al or '', full) if d['kind'] == 'route' else full
+        d['logo'] = f'/api/v1/logo/{al}.svg' if al and d['kind'] == 'route' else None
         return d
 
     def stats(self) -> list[dict]:

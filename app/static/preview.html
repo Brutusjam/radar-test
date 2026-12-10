@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flugradar Erstfeld – Vorschau</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600&display=swap">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -58,7 +58,7 @@
         <div class="nr-sub" id="nr-sub"></div>
       </div>
 
-      <div class="d-flight"><div class="flaps mid" id="f-flight"></div><div class="d-desc" id="d-desc"></div></div>
+      <div class="d-air"><img id="d-logo" class="d-logo" alt="" width="58" height="58"><div class="d-airtxt"><div class="d-title" id="d-title"></div><div class="d-sub" id="d-sub"></div></div></div>
 
       <div class="d-img">
         <img id="d-img" alt="" width="840" height="250">
@@ -67,9 +67,9 @@
       </div>
 
       <div class="d-foot">
-        <div class="d-val"><div class="flaps sm" id="f-alt"></div><div class="d-lbl" id="d-trend"></div></div>
-        <div class="d-val"><div class="flaps sm" id="f-spd"></div></div>
-        <div class="d-val"><div class="flaps sm" id="f-dist"></div><div class="d-lbl">entfernt</div></div>
+        <div class="d-val"><div class="v-num"><span id="v-alt">–</span><span class="v-u">m</span></div><div class="v-l" id="d-trend">Höhe</div></div>
+        <div class="d-val"><div class="v-num"><span id="v-spd">–</span><span class="v-u">km/h</span></div><div class="v-l">Geschwindigkeit</div></div>
+        <div class="d-val"><div class="v-num"><span id="v-dist">–</span><span class="v-u">km</span></div><div class="v-l">entfernt</div></div>
         <div class="d-dir"><div id="d-dirt">–</div>
           <svg width="46" height="52" viewBox="-23 -29 46 52" aria-hidden="true"><text x="0" y="-19" text-anchor="middle" font-size="11" font-weight="700" fill="#1d1d1b" font-family="Inter, sans-serif">N</text><circle r="20" fill="none" stroke="#1d1d1b" stroke-width="2.2"/><g id="d-needle"><path d="M0 -15 L4 -6 L1.4 -6 L1.4 9 L-1.4 9 L-1.4 -6 L-4 -6 Z" fill="#1d1d1b"/></g></svg>
         </div>

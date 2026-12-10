@@ -126,6 +126,26 @@ async def profile_svg(name: str, reg: str | None = None):
     return Response(svg, media_type='image/svg+xml', headers={'Cache-Control': 'public, max-age=86400'})
 
 
+LOGO_DIR = HERE / 'logos'
+ICAO_RE = re.compile(r'^[A-Z]{3}$')
+
+
+@app.get('/api/v1/logo/{code}.svg')
+async def logo(code: str):
+    """Logo aus app/logos/<ICAO>.svg; fehlt es, ein schlichtes Ersatz-Logo mit dem Airline-Code."""
+    from .names import BADGE_COLOR
+    if not ICAO_RE.match(code):
+        raise HTTPException(404, 'Kein Logo')
+    f = LOGO_DIR / f'{code}.svg'
+    if f.is_file():
+        return FileResponse(f, media_type='image/svg+xml', headers={'Cache-Control': 'public, max-age=86400'})
+    col = BADGE_COLOR.get(code, '#3c3b37')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="{col}"/>'
+           f'<text x="32" y="40" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" '
+           f'fill="#fff" letter-spacing="1">{code}</text></svg>')
+    return Response(svg, media_type='image/svg+xml', headers={'Cache-Control': 'public, max-age=86400'})
+
+
 LIVERY_RE = re.compile(r'^[A-Z0-9_-]{2,24}\.(svg|png|jpg)$')
 
 

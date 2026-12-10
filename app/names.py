@@ -140,3 +140,19 @@ def airline_icao(callsign: str | None) -> str | None:
     if callsign and len(callsign) >= 4 and callsign[:3].isalpha() and callsign[3].isdigit():
         return callsign[:3].upper()
     return None
+
+
+# Kurze Airline-Namen für die Anzeige (adsbdb liefert den vollen Firmennamen)
+AIRLINE_SHORT = {
+    'SWR': 'Swiss', 'EDW': 'Edelweiss', 'EZS': 'easyJet', 'EZY': 'easyJet', 'EJU': 'easyJet', 'DLH': 'Lufthansa',
+    'CLH': 'Lufthansa CityLine', 'AUA': 'Austrian', 'KLM': 'KLM', 'AFR': 'Air France', 'BAW': 'British Airways',
+    'ITY': 'ITA Airways', 'RYR': 'Ryanair', 'WZZ': 'Wizz Air', 'VOE': 'Volotea', 'VLG': 'Vueling', 'IBE': 'Iberia',
+    'TAP': 'TAP Air Portugal', 'THY': 'Turkish Airlines', 'PGT': 'Pegasus', 'UAE': 'Emirates', 'QTR': 'Qatar Airways',
+    'ETD': 'Etihad', 'ELY': 'El Al', 'SAS': 'SAS', 'FIN': 'Finnair', 'LOT': 'LOT', 'BEL': 'Brussels Airlines',
+    'EWG': 'Eurowings', 'CFG': 'Condor', 'TUI': 'TUI', 'TOM': 'TUI', 'DLA': 'Air Dolomiti', 'AEE': 'Aegean',
+    'CTN': 'Croatia Airlines', 'ASL': 'Air Serbia', 'MSR': 'EgyptAir', 'SVA': 'Saudia', 'UAL': 'United',
+    'DAL': 'Delta', 'AAL': 'American', 'ACA': 'Air Canada', 'SIA': 'Singapore Airlines', 'CPA': 'Cathay Pacific',
+    'HBN': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon',
+}
+BADGE_COLOR = {'SWR': '#e2231a', 'AUA': '#e2231a', 'EZY': '#ff6600', 'EZS': '#ff6600', 'EJU': '#ff6600',
+               'DLH': '#0a1d3d', 'CLH': '#0a1d3d'}
