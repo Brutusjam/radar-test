@@ -1,6 +1,6 @@
 """Demo-Quelle: simulierter Verkehr über Uri mit Beispieldaten.
 
-Liefert dieselben Felder wie adsb.lol und adsbdb, damit der ganze Server ohne
+Liefert dieselben Felder wie adsb.fi, adsb.lol und adsbdb, damit der ganze Server ohne
 Internet und auch nachts getestet werden kann. Alle Flüge sind erfunden.
 """
 import math

@@ -1,4 +1,4 @@
-"""Datenquellen: adsb.lol (Positionen), adsbdb (Routen, Flugzeuge), aviationweather.gov (QNH).
+"""Datenquellen: adsb.fi und adsb.lol (Positionen), adsbdb (Routen, Flugzeuge), aviationweather.gov (QNH).
 
 Alle Quellen sind hier gekapselt. Fällt eine weg, wird nur diese Datei angepasst.
 """
@@ -55,9 +55,28 @@ def _airport(a: dict | None) -> dict | None:
     }
 
 
+BLOCK_DEFAULT_S = 600   # Sperre ohne Angabe der Quelle, wie lange sie gilt
+BLOCK_MAX_S = 86400
+
+
+def _blocked_for(r: httpx.Response) -> float:
+    """Wie lange eine Quelle nach «429 Too Many Requests» in Ruhe gelassen wird."""
+    for h in ('retry-after', 'x-ratelimit-reset'):
+        try:
+            return min(max(float(r.headers[h]), 10.0), BLOCK_MAX_S)
+        except (KeyError, ValueError):
+            pass
+    return BLOCK_DEFAULT_S
+
+
 class LiveSource:
     name = 'live'
-    ADSB = 'https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{r}'
+    # Gleiches Format (readsb), der Reihe nach versucht. adsb.lol erlaubt nur noch 500 Abrufe pro Tag und Adresse,
+    # darum nur als Reserve. adsb.fi: öffentlich, höchstens ein Abruf pro Sekunde.
+    POSITIONS = (
+        ('adsb.fi', 'https://opendata.adsb.fi/api/v2/lat/{lat:.4f}/lon/{lon:.4f}/dist/{r}', 'aircraft'),
+        ('adsb.lol', 'https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{r}', 'ac'),
+    )
     ROUTE = 'https://api.adsbdb.com/v0/callsign/{cs}'
     AIRCRAFT = 'https://api.adsbdb.com/v0/aircraft/{hex}'
     METAR = 'https://aviationweather.gov/api/data/metar?ids={st}&format=json'
@@ -66,16 +85,43 @@ class LiveSource:
         self.http = httpx.AsyncClient(timeout=8.0, headers=UA, follow_redirects=True)
         self.cache = TTLCache(store)
         self.sem = asyncio.Semaphore(3)
+        self.blocked: dict[str, float] = {}   # Quelle -> gesperrt bis (Unix-Zeit)
+        self.used: str | None = None
 
     async def close(self):
         await self.http.aclose()
 
     async def positions(self, lat: float, lon: float, radius_nm: int) -> tuple[list[dict], float]:
-        r = await self.http.get(self.ADSB.format(lat=lat, lon=lon, r=radius_nm))
-        r.raise_for_status()
-        j = r.json()
-        now = (j.get('now') or time.time() * 1000) / 1000
-        return j.get('ac') or [], now
+        errors = []
+        for name, url, key in self.POSITIONS:
+            until = self.blocked.get(name, 0)
+            if until > time.time():
+                errors.append(f'{name} gesperrt bis {time.strftime("%H:%M", time.localtime(until))}')
+                continue
+            try:
+                r = await self.http.get(url.format(lat=lat, lon=lon, r=radius_nm))
+                if r.status_code == 429:
+                    wait = _blocked_for(r)
+                    self.blocked[name] = time.time() + wait
+                    log.warning('%s: zu viele Abrufe, Pause %.0f min', name, wait / 60)
+                    errors.append(f'{name}: 429 Too Many Requests')
+                    continue
+                r.raise_for_status()
+                j = r.json()
+                ac = j.get(key)
+                if not isinstance(ac, list):
+                    raise ValueError(f'kein «{key}» in der Antwort')
+            except (httpx.HTTPError, ValueError) as e:
+                errors.append(f'{name}: {type(e).__name__}: {e}')
+                continue
+            now = float(j.get('now') or time.time())
+            if now > 1e11:              # adsb.lol: Millisekunden, adsb.fi: Sekunden
+                now /= 1000
+            if self.used != name:
+                log.info('Positionen kommen von %s', name)
+                self.used = name
+            return ac, now
+        raise RuntimeError(' · '.join(errors))
 
     async def route(self, cs: str) -> dict | None:
         hit, v = self.cache.get(('route', cs))
