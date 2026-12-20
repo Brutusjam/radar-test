@@ -114,6 +114,11 @@ async def access(req: Request, call_next):
                             '<h1>Flugradar Erstfeld</h1><p>Zugang nur mit Schlüssel: Link mit <code>?key=…</code> öffnen.</p>',
                             status_code=401)
     resp = await call_next(req)
+    # Mit Zugangsschlüssel darf kein Zwischenspeicher (Cloudflare) Antworten an andere weitergeben.
+    # Skripte und Gestaltung zudem immer nachfragen, sonst zeigt die Vorschau nach einem Update den alten Stand.
+    if ACCESS_KEY:
+        cc = 'no-cache' if path.startswith('/static/') else resp.headers.get('cache-control', 'no-cache')
+        resp.headers['Cache-Control'] = cc.replace('public', 'private') if 'public' in cc or 'private' in cc else f'private, {cc}'
     # Schlüssel aus dem Link einmalig in ein Cookie übernehmen
     if ACCESS_KEY and req.query_params.get('key') and not path.startswith('/api/'):
         q = [(k, v) for k, v in req.query_params.multi_items() if k != 'key']

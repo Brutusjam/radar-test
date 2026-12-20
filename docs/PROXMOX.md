@@ -13,9 +13,9 @@ Voraussetzung für den Tunnel ist eine eigene Domain, deren DNS bei Cloudflare l
 
 | Einstellung | Wert |
 |---|---|
-| Vorlage | Debian 13 |
+| Vorlage | Debian 12 oder 13 |
 | Unprivilegiert | ja |
-| Features | `nesting=1`, `keyctl=1` (für Docker) |
+| Features | `nesting=1` (für Docker) |
 | CPU / RAM / Disk | 2 Kerne / 1 GB / 8 GB |
 | Netz | feste IP oder feste DHCP-Zuweisung |
 | Optionen | Start beim Booten: ja |
@@ -37,13 +37,21 @@ Der Port ist absichtlich nur im LXC selbst offen, nicht im Heimnetz.
 
 ## 3. Cloudflare Tunnel
 
-1. Im Cloudflare-Dashboard unter *Zero Trust → Networks → Tunnels* einen Tunnel vom Typ *Cloudflared* anlegen.
-2. Den Token kopieren und in `.env` als `TUNNEL_TOKEN` eintragen.
-3. Im Tunnel einen *Public Hostname* anlegen, zum Beispiel `radar.<domain>`, mit dem Dienst `http://app:8080`.
-4. Starten: `docker compose --profile tunnel up -d --build`
+1. Im Cloudflare-Dashboard unter *Networking → Tunnels → Create Tunnel* einen Tunnel anlegen.
+2. Im Tunnel unter *Overview → Add a replica* den Token kopieren (beginnt mit `eyJ`). Er ist geheim: Wer ihn hat, kann den Tunnel betreiben.
+3. Unter *Routes → Add route → Published application* die Adresse anlegen, zum Beispiel `radar.<domain>`, mit der Service URL `http://app:8080`. Den DNS-Eintrag erstellt Cloudflare selbst.
+4. Im LXC den Token eintragen und den Tunnel starten. Das Skript fragt ihn verdeckt ab und meldet, ob die Verbindung steht:
+
+   ```bash
+   install -m 755 scripts/flugradar-token /usr/local/bin/flugradar-token
+   flugradar-token
+   ```
+
 5. Prüfen: `https://radar.<domain>/healthz` antwortet, `/preview` verlangt den Schlüssel.
 
-**Bot-Schutz:** *Bot Fight Mode* kann das Display aussperren, weil es keine Browser-Prüfung lösen kann. Für diese Domain ausschalten, falls das Display 403 erhält.
+**HTTPS erzwingen:** In den SSL/TLS-Einstellungen der Domain *Always Use HTTPS* einschalten. Sonst nimmt Cloudflare auch unverschlüsselte Aufrufe an.
+
+**Bot-Schutz:** *Bot Fight Mode* muss für die Domain aus sein. Er kann das Display aussperren, und Ausnahmen sind dafür nicht möglich.
 
 **Empfohlen:** `/preview` zusätzlich mit *Cloudflare Access* schützen (Anmeldung per E-Mail-Code). `/api/` dabei nicht einschliessen, sonst kommt das Display nicht mehr durch.
 
@@ -59,10 +67,10 @@ Ein Geräteschlüssel gilt nur für `/api/` und nur im Header `Authorization: Be
 
 ## 5. Betrieb
 
-- **Aktualisieren:** `git pull && docker compose --profile tunnel up -d --build`
+- **Aktualisieren:** `git pull && docker compose up -d --build` (der Tunnel ist nach `flugradar-token` automatisch dabei)
 - **Protokoll:** `docker compose logs -f app`
 - **Displays überwachen:** `GET /api/v1/devices` mit dem `ACCESS_KEY` zeigt pro Gerät, vor wie vielen Sekunden es sich gemeldet hat (`age_s`).
-- **Sichern:** Das normale Proxmox-Backup des LXC genügt, es enthält Datenbank und `.env`.
+- **Sichern:** Das Proxmox-Backup des LXC genügt, es enthält Datenbank und `.env`. Prüfen, ob der Container im Backup-Job ausgewählt ist.
 
 ## Ablauf auf dem Display
 

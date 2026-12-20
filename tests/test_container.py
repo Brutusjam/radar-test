@@ -223,3 +223,15 @@ def test_non_scaling_stroke():
            '<path d="M0 5L10 5" stroke="#000" stroke-width="2" vector-effect="non-scaling-stroke"/></g></svg>')
     img = Image.open(BytesIO(render.svg_bitmap(svg, (100, 100), 'png'))).convert('L')
     assert sum(img.getpixel((50, y)) < 128 for y in range(100)) == 2
+
+
+def test_no_shared_caching_with_key(app_main):
+    """Cloudflare speichert .svg und .js sonst zwischen und liefert sie auch ohne Schlüssel aus."""
+    with TestClient(app_main.app, headers={'Authorization': 'Bearer geheim123'}) as c:
+        for url in ('/api/v1/img/A223_SWR.svg', '/api/v1/logo/SWR.svg', '/static/app.js', '/preview', '/api/v1/state',
+                    '/api/v1/bitmap/logo/SWR.bin'):
+            r = c.get(url)
+            assert r.status_code == 200 and 'private' in r.headers['cache-control'], url
+            assert 'public' not in r.headers['cache-control']
+        assert 'no-cache' in c.get('/static/app.js').headers['cache-control']
+        assert 'no-store' in c.get('/api/v1/state').headers['cache-control']
