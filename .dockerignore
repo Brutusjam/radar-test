@@ -14,3 +14,5 @@ data
 docker-compose.yml
 fly.toml
 README.md
+tools
+firmware
