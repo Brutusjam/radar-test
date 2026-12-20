@@ -1,0 +1,62 @@
+# Flugradar auf dem eigenen Server. Einrichtung: docs/PROXMOX.md
+#   docker compose up -d --build                     nur Server, erreichbar auf 127.0.0.1:8080
+#   docker compose --profile tunnel up -d --build    dazu der Cloudflare Tunnel
+name: flugradar
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE: ${DATA_SOURCE:-live}
+      POLL_S: ${POLL_S:-10}
+      ALWAYS_POLL: "1"
+      DATA_DIR: /data
+      ACCESS_KEY: ${ACCESS_KEY:?ACCESS_KEY fehlt in .env}
+      FORWARDED_ALLOW_IPS: 172.30.77.0/24   # nur dieses Compose-Netz, also cloudflared
+    volumes:
+      - data:/data
+    ports:
+      - "127.0.0.1:8080:8080"               # nur auf dem Container selbst, nicht im Heimnetz
+    networks: [radar]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: &logs
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      app: {condition: service_healthy}
+    networks: [radar]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging: *logs
+
+networks:
+  radar:
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24
+
+volumes:
+  data:

@@ -15,6 +15,11 @@ TZ = ZoneInfo('Europe/Zurich')
 GEOID_M = 49.0              # Abstand Ellipsoid zu Meereshöhe in der Zentralschweiz
 TRAIL_S = 120               # Flugspur der letzten 2 Minuten
 STALE_POS_S = 60            # Positionen, die älter sind, werden verworfen
+ENRICH_KM = 30              # Routen und Flugzeugdaten für nahe Flugzeuge vorladen
+ENRICH_WAIT_S = 4           # so lange wartet ein Abruf höchstens auf diese Zusatzdaten
+FIRST_WAIT_S = 5            # so lange wartet die allererste Antwort auf Positionen
+IDLE_STOP_S = 300           # ohne Anfragen endet der Hintergrundabruf (ausser mit always=True)
+MAX_BACKOFF_S = 120         # grösster Abstand der Abrufe, wenn die Quelle ausfällt
 HERE = Path(__file__).parent
 LIVERY_DIR = HERE / 'liveries'
 PROFILE_DIR = HERE / 'profiles'
@@ -84,9 +89,13 @@ def resolve_img(reg: str | None, airline: str | None, typ: str | None) -> dict |
 
 
 class Tracker:
-    """Hält die Daten eines Standorts. Holt neue Positionen höchstens alle poll_s Sekunden."""
+    """Hält die Daten eines Standorts.
 
-    def __init__(self, site_id: str, source, poll_s: float = 10.0):
+    Mit start() holt ein Hintergrundabruf alle poll_s Sekunden neue Positionen, und state() antwortet sofort aus
+    dem Speicher. Ohne start() holt state() die Daten selbst (für Tests und Skripte).
+    """
+
+    def __init__(self, site_id: str, source, poll_s: float = 10.0, store=None, always: bool = False):
         self.id = site_id
         self.cfg = SITES[site_id]
         self.src = source
@@ -102,13 +111,115 @@ class Tracker:
         self.view_since = 0.0
         self.focus: str | None = None
         self.combos: dict[str, set] = collections.defaultdict(set)   # Airline_Typ -> gesehene Flugzeuge
-        self._bg: set = set()
+        self.store = store
+        for combo, hx in (store.combos(site_id) if store else ()):
+            self.combos[combo].add(hx)
+        self.always = always
+        self.known: dict[tuple[str, str], object] = {}        # fertige Zusatzdaten: (Art, Schlüssel) -> Wert
+        self._inflight: dict[tuple[str, str], asyncio.Task] = {}
+        self._task: asyncio.Task | None = None
+        self._fresh = asyncio.Event()
+        self.t_request = 0.0
+
+    # ---------- Hintergrundabruf ----------
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    def start(self):
+        self.t_request = time.time()
+        if not self.running:
+            self._fresh = asyncio.Event()
+            self._task = asyncio.create_task(self._run())
+
+    async def stop(self):
+        tasks = [t for t in (self._task, *self._inflight.values()) if t]
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _run(self):
+        fails = 0
+        while self.always or time.time() - self.t_request < IDLE_STOP_S:
+            t0 = time.time()
+            try:
+                await self._fetch()  # taktet selbst, darum ohne die Zeitsperre aus refresh()
+                fails = fails + 1 if self.error else 0
+            except Exception:  # noqa: BLE001 – der Hintergrundabruf darf nie enden, sonst bleibt die Anzeige stehen
+                log.exception('Hintergrundabruf')
+                fails += 1
+            self._fresh.set()
+            pause = min(self.poll_s * 2 ** min(fails, 6), max(MAX_BACKOFF_S, self.poll_s))
+            await asyncio.sleep(max(0.5, pause - (time.time() - t0)))
+
+    # ---------- Zusatzdaten (Route, Flugzeug, QNH) ----------
+    async def _lookup(self, k: tuple[str, str]):
+        try:
+            self.known[k] = await getattr(self.src, k[0])(k[1])
+        except Exception as e:  # noqa: BLE001 – Zusatzdaten dürfen fehlen
+            log.warning('%s %s: %s', *k, type(e).__name__)
+            self.known.setdefault(k, None)
+        finally:
+            self._inflight.pop(k, None)
+
+    async def _enrich(self, keys, wait: float):
+        """Lädt Zusatzdaten, jede nur einmal gleichzeitig. Was länger als wait dauert, läuft im Hintergrund weiter."""
+        tasks = []
+        for k in keys:
+            if k not in self._inflight:
+                self._inflight[k] = asyncio.create_task(self._lookup(k))
+            tasks.append(self._inflight[k])
+        if tasks and wait:
+            await asyncio.wait(tasks, timeout=wait)
+
+    def _wanted(self) -> list[tuple[str, str]]:
+        """Zusatzdaten für alle nahen Flugzeuge und das nächste in der Luft."""
+        c, near, first = self.cfg, [], None
+        for a in self.raw:
+            if not self._usable(a):
+                continue
+            d = math.hypot(*geo.xy_km(c['lat'], c['lon'], a['lat'], a['lon']))
+            if d < ENRICH_KM:
+                near.append(a)
+            if a.get('alt_baro') != 'ground' and (first is None or d < first[0]):
+                first = (d, a)
+        if first and first[1] not in near:
+            near.append(first[1])
+        keys = [('qnh', c['metar'])]
+        for a in near:
+            if names.airline_icao(self._callsign(a)):
+                keys.append(('route', self._callsign(a)))
+            keys.append(('aircraft', a['hex']))
+        return keys
+
+    @staticmethod
+    def _usable(a: dict) -> bool:
+        return a.get('lat') is not None and a.get('lon') is not None and float(a.get('seen_pos') or 0) <= STALE_POS_S
+
+    @staticmethod
+    def _callsign(a: dict) -> str:
+        return (a.get('flight') or '').strip() or a.get('r') or a['hex'].upper()
+
+    def _count_combos(self):
+        for a in self.raw:
+            typ = (a.get('t') or '').upper()
+            if not typ or a.get('alt_baro') == 'ground' or not self._usable(a):
+                continue
+            combo = f"{names.airline_icao(self._callsign(a)) or '---'}_{typ}"
+            seen = self.combos[combo]
+            if a['hex'] not in seen and len(seen) < 10000:
+                seen.add(a['hex'])
+                if self.store:
+                    self.store.combo_add(self.id, combo, a['hex'])
 
     async def refresh(self):
         if time.time() - self.t_fetch < self.poll_s:
             return
+        await self._fetch(self.poll_s)
+
+    async def _fetch(self, min_age: float = 0):
         async with self.lock:
-            if time.time() - self.t_fetch < self.poll_s:
+            if time.time() - self.t_fetch < min_age:
                 return
             self.t_fetch = time.time()
             try:
@@ -128,30 +239,34 @@ class Tracker:
             cut = now - TRAIL_S - 30
             for k in [k for k, dq in self.trails.items() if not dq or dq[-1][0] < cut]:
                 del self.trails[k]
-
-    def _prefetch(self, coro):
-        t = asyncio.create_task(coro)
-        self._bg.add(t)
-        t.add_done_callback(self._bg.discard)
+            self._count_combos()
+            want = self._wanted()
+            for k in self.known.keys() - set(want):
+                del self.known[k]
+            await self._enrich(want, ENRICH_WAIT_S)
 
     async def state(self) -> dict:
-        await self.refresh()
+        if self.running:
+            self.t_request = time.time()
+            if not self._fresh.is_set():
+                try:
+                    await asyncio.wait_for(self._fresh.wait(), FIRST_WAIT_S)
+                except asyncio.TimeoutError:
+                    pass
+        else:
+            await self.refresh()
         c = self.cfg
         now = time.time()
-        qnh = None
-        try:
-            qnh = await asyncio.wait_for(self.src.qnh(c['metar']), 3)
-        except asyncio.TimeoutError:
-            pass
+        qnh = self.known.get(('qnh', c['metar']))
         contacts = []
         for a in self.raw:
-            la, lo = a.get('lat'), a.get('lon')
-            if la is None or lo is None or float(a.get('seen_pos') or 0) > STALE_POS_S:
+            if not self._usable(a):
                 continue
+            la, lo = a['lat'], a['lon']
             ground = a.get('alt_baro') == 'ground'
             x, y = geo.xy_km(c['lat'], c['lon'], la, lo)
             typ = (a.get('t') or '').upper() or None
-            cs = (a.get('flight') or '').strip() or a.get('r') or a['hex'].upper()
+            cs = self._callsign(a)
             heli = a.get('category') == 'A7' or typ in names.HELI_TYPES
             alt = altitude_m(a, qnh)
             tp = self.t_data - float(a.get('seen_pos') or 0)
@@ -171,13 +286,6 @@ class Tracker:
         airborne = [k for k in contacts if not k['ground'] and (c['include_heli'] or not k['heli'])]
         for k in airborne[:c['labels']]:
             k['label'] = True
-        for k in contacts:
-            al = names.airline_icao(k['cs'])
-            if k['type'] and not k['ground'] and len(self.combos[f"{al or '---'}_{k['type']}"]) < 10000:
-                self.combos[f"{al or '---'}_{k['type']}"].add(k['id'])
-            # Routen für nahe Flugzeuge im Hintergrund vorladen
-            if al and k['dist_km'] < 30:
-                self._prefetch(self.src.route(k['cs']))
 
         nearest = airborne[0] if airborne else None
         detail = await self._detail(nearest, now) if nearest else None
@@ -211,17 +319,12 @@ class Tracker:
         c = self.cfg
         a = k['_raw']
         al = names.airline_icao(k['cs'])
-        rt, info = None, None
-        try:
-            if al:
-                rt = await asyncio.wait_for(self.src.route(k['cs']), 4)
-        except asyncio.TimeoutError:
-            rt = None
-        try:
-            info = await asyncio.wait_for(self.src.aircraft(k['id']), 4)
-        except asyncio.TimeoutError:
-            info = None
-        info = info or {}
+        kr, ka = ('route', k['cs']), ('aircraft', k['id'])
+        missing = [q for q in ([kr] if al else []) + [ka] if q not in self.known]
+        if missing:
+            await self._enrich(missing, 0 if self.running else ENRICH_WAIT_S)
+        rt = self.known.get(kr) if al else None
+        info = self.known.get(ka) or {}
         typ = k['type'] or info.get('type_icao')
         reg = k['reg'] or info.get('reg')
         fallback = ' '.join(x for x in (info.get('manufacturer'), info.get('type')) if x) or None
@@ -236,6 +339,8 @@ class Tracker:
             'elapsed_min': None, 'remaining_min': None, 'progress': None, 'dep_clock': None, 'arr_clock': None,
             'estimated': True,
         }
+        if al and kr not in self.known:
+            d['route_note'] = 'Route wird gesucht'
         if rt and rt.get('origin') and rt.get('destination'):
             o, de = rt['origin'], rt['destination']
             ok = all(isinstance(v, (int, float)) for v in (o.get('lat'), o.get('lon'), de.get('lat'), de.get('lon')))

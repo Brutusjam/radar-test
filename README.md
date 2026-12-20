@@ -8,6 +8,8 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 |---|---|
 | Endpunkte, Zugangsschlüssel | `app/main.py` |
 | Berechnung von `/api/v1/state` (Höhe, nächstes Flugzeug, Zeiten, Ansicht, Livery-Stufe) | `app/state.py` |
+| Pixelbilder für das Display (Karte, Profile, Logos) | `app/render.py` |
+| SQLite-Speicher, Geräteschlüssel | `app/store.py`, `app/devices.py` |
 | Datenquellen adsb.lol, adsbdb, aviationweather.gov | `app/sources.py` |
 | Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
@@ -25,7 +27,9 @@ Die Kantonsgrenze in der Karte ist schematisch; Orte, Pässe und Gipfel liegen a
 | `GET /api/v1/img/<TYP>_<FARBE>.svg?reg=HB-JCA` | Profilbild, Registrierung auf dem Rumpf |
 | `GET /api/v1/config` | Schwellen, Nachtzeiten, Radar-Massstab |
 | `GET /api/v1/stats` | Gesehene Kombinationen aus Airline und Typ, mit der Livery-Stufe, die heute greift |
-| `POST /api/v1/heartbeat` | Lebenszeichen (für später) |
+| `GET /api/v1/bitmap/{map,img/…,logo/…}.bin` | Fertige Bilder für das Display (LVGL 9, RGB565), mit `.png` zum Anschauen |
+| `POST /api/v1/heartbeat` | Lebenszeichen eines Displays |
+| `GET /api/v1/devices` | Wann sich welches Display zuletzt gemeldet hat |
 | `GET /healthz` | Gesundheitscheck für fly.io, ohne Schlüssel |
 
 ## Lokal starten
@@ -37,11 +41,17 @@ DATA_SOURCE=demo uvicorn app.main:app --reload --port 8080
 pytest -q
 ```
 
-Umgebungsvariablen: `DATA_SOURCE` (`live` oder `demo`, Standard `live`), `ACCESS_KEY` (leer = offen), `POLL_S` (Abstand der Abrufe bei adsb.lol, Standard 10 s).
+Umgebungsvariablen: `DATA_SOURCE` (`live` oder `demo`, Standard `live`), `ACCESS_KEY` (leer = offen), `POLL_S` (Abstand der Abrufe bei adsb.lol, Standard 10 s), `DATA_DIR` (Ordner für die SQLite-Datenbank; leer = nur im Arbeitsspeicher), `ALWAYS_POLL=1` (auch ohne Anfragen Daten holen, für die Statistik), `FONT_DIR` (Ordner mit der Schrift Inter; leer = Schriften des Systems).
 
 ## Zugang
 
 Ist `ACCESS_KEY` gesetzt, braucht jeder Aufruf den Schlüssel: als Header `Authorization: Bearer <key>`, als Cookie oder einmalig im Link `/preview?key=<key>` (danach merkt sich der Browser den Schlüssel 30 Tage).
+
+Displays bekommen einen eigenen Schlüssel, der einzeln gesperrt werden kann: `python -m app.devices add <name>`.
+
+## Betrieb auf Proxmox
+
+Docker Compose mit Cloudflare Tunnel, Anleitung in [docs/PROXMOX.md](docs/PROXMOX.md).
 
 ## Deploy auf fly.io
 

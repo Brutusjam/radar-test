@@ -12,21 +12,38 @@ log = logging.getLogger('flugradar.sources')
 UA = {'User-Agent': 'flugradar-test/0.1 (private, non-commercial)'}
 
 
+PERSIST_TTL_S = 3600  # nur langlebige Einträge kommen auf die Platte, kurze Fehlersperren nicht
+
+
 class TTLCache:
-    def __init__(self):
+    """Zwischenspeicher im Arbeitsspeicher, langlebige Einträge zusätzlich in SQLite."""
+
+    def __init__(self, store=None):
         self._d: dict = {}
+        self.store = store
 
     def get(self, key):
         v = self._d.get(key)
         if v and v[0] > time.time():
             return True, v[1]
+        v = self.store.cache_get(*key) if self.store else None
+        if v:
+            self._d[key] = v
+            return True, v[1]
         return False, None
 
     def put(self, key, value, ttl: float):
-        self._d[key] = (time.time() + ttl, value)
+        exp = time.time() + ttl
+        self._d[key] = (exp, value)
+        if self.store and ttl >= PERSIST_TTL_S:
+            self.store.cache_put(*key, value, exp)
         if len(self._d) > 5000:  # einfache Begrenzung
             now = time.time()
             self._d = {k: v for k, v in self._d.items() if v[0] > now}
+            if len(self._d) > 5000:
+                self._d.clear()
+            if self.store:
+                self.store.cache_purge()
 
 
 def _airport(a: dict | None) -> dict | None:
@@ -45,9 +62,9 @@ class LiveSource:
     AIRCRAFT = 'https://api.adsbdb.com/v0/aircraft/{hex}'
     METAR = 'https://aviationweather.gov/api/data/metar?ids={st}&format=json'
 
-    def __init__(self):
+    def __init__(self, store=None):
         self.http = httpx.AsyncClient(timeout=8.0, headers=UA, follow_redirects=True)
-        self.cache = TTLCache()
+        self.cache = TTLCache(store)
         self.sem = asyncio.Semaphore(3)
 
     async def close(self):

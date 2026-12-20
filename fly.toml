@@ -5,6 +5,7 @@ primary_region = "fra"
 [env]
   DATA_SOURCE = "live"
   POLL_S = "10"
+  FORWARDED_ALLOW_IPS = "*"  # bei fly.io kommt jeder Aufruf über deren Proxy
 
 [http_service]
   internal_port = 8080
