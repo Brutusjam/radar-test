@@ -13,10 +13,11 @@ import re
 import struct
 import xml.etree.ElementTree as ET
 from functools import lru_cache
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 import resvg_py
-from PIL import Image
+from PIL import Image, ImageChops
 
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 ET.register_namespace('xlink', 'http://www.w3.org/1999/xlink')
@@ -25,6 +26,7 @@ PAPER = '#f5f4ef'           # Hintergrund der Detailansicht
 PROFILE_PX = (840, 250)
 LOGO_PX = (203, 58)         # grösste Breite, feste Höhe
 FONT_DIR = os.environ.get('FONT_DIR', '')   # im Container gesetzt; lokal gelten die Schriften des Systems
+RELIEF = Path(__file__).parent / 'static' / 'relief.jpg'
 LV_MAGIC, LV_RGB565 = 0x19, 0x12
 
 
@@ -117,54 +119,52 @@ def photo_bitmap(path: str, _mtime: float, box: tuple[int, int], fmt: str) -> by
 def map_svg(m: dict, radar: dict, site_name: str) -> str:
     (cx, cy), k = radar['center_px'], radar['px_per_km']
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-           f'font-family="Inter, sans-serif"><rect width="{W}" height="{H}" fill="#161c22"/>']
+           f'font-family="Inter, sans-serif">']
 
     def px(p):
         return cx + p[0] * k, cy - p[1] * k
 
-    def poly(pts, close, style):
-        d = 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in map(px, pts)) + ('Z' if close else '')
-        out.append(f'<path d="{d}" {style if close else "fill=" + chr(34) + "none" + chr(34) + " " + style}/>')
+    def path(lines, style, close=False):
+        d = ''.join('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in map(px, p)) + ('Z' if close else '') for p in lines)
+        out.append(f'<path d="{d}" fill="none" stroke-linejoin="round" stroke-linecap="round" {style}/>')
 
-    def halo(text, x, y, color, size, anchor='start', weight=400):
+    def halo(text, x, y, color, size, anchor='start', weight=500):
         out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}" '
                    f'fill="{color}" stroke="#11171c" stroke-width="3.5" stroke-linejoin="round" '
                    f'paint-order="stroke">{escape(text)}</text>')
 
-    if m.get('border'):
-        poly(m['border'], True, 'fill="#202931" stroke="#7f8e9c" stroke-width="1.6" stroke-dasharray="7 5"')
+    path(m['cantons'], 'stroke="#9aa1a8" stroke-opacity="0.32" stroke-width="1"')
+    path(m['rivers'], 'stroke="#3f5364" stroke-width="1.6"')
+    path(m['lakes'], 'style="fill:#22303c;fill-rule:evenodd" stroke="#4a5f71" stroke-width="1"', True)
+    path(m['roads'], 'stroke="#a39c90" stroke-opacity="0.55" stroke-width="1.1"')
+    path(m['highway'], 'stroke="#15181b" stroke-opacity="0.7" stroke-width="4"')
+    path(m['highway'], 'stroke="#b5aa97" stroke-width="1.7"')
+    path(m['border'], 'stroke="#0d1013" stroke-opacity="0.55" stroke-width="4"', True)
+    path(m['border'], 'stroke="#dfe3e7" stroke-opacity="0.85" stroke-width="1.5"', True)
     for r in m['regions']:
         x, y = px(r['xy'])
         out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="11" font-weight="600" letter-spacing="3" '
-                   f'text-anchor="middle" fill="#46525e">{escape(r["name"])}</text>')
-    for line in m['lakes']:
-        poly(line, True, 'fill="#163a57" stroke="#1f4d70" stroke-width="1"')
-    for line in m['rivers']:
-        poly(line, False, 'stroke="#24587c" stroke-width="2.2"')
-    for line in m['roads']:
-        poly(line, False, 'stroke="#7a6146" stroke-width="1.4" opacity="0.8"')
-    for line in m['highway']:
-        poly(line, False, 'stroke="#b88552" stroke-width="2.4" opacity="0.85"')
+                   f'text-anchor="middle" fill="#959da5" stroke="#14181c" stroke-width="3" paint-order="stroke">{escape(r["name"])}</text>')
     for r in radar['rings_km']:
-        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k}" fill="none" stroke="#fff" stroke-opacity="0.16" '
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k}" fill="none" stroke="#fff" stroke-opacity="0.4" '
                    f'stroke-dasharray="3 5"/>')
         out.append(f'<text x="{cx + r * k * 0.7071 + 4:.1f}" y="{cy - r * k * 0.7071 - 4:.1f}" font-size="11" '
-                   f'fill="#7d8996">{r} km</text>')
+                   f'fill="#c3c9cf" stroke="#11171c" stroke-width="3" paint-order="stroke">{r} km</text>')
     for p in m['peaks']:
         x, y = px(p['xy'])
-        out.append(f'<path d="M{x:.1f} {y - 6:.1f}L{x + 5:.1f} {y + 3:.1f}L{x - 5:.1f} {y + 3:.1f}Z" fill="#6b7783"/>')
-        halo(f"{p['name']} {p['h']}", x + 8, y + 3, '#76828e', 10.5)
+        out.append(f'<path d="M{x:.1f} {y - 6:.1f}L{x + 5:.1f} {y + 3:.1f}L{x - 5:.1f} {y + 3:.1f}Z" fill="#c3c9cf" stroke="#11171c" stroke-width="1"/>')
+        halo(f"{p['name']} {p['h']}", x + 8, y + 3, '#b4bbc2', 10.5)
     for p in m['passes']:
         x, y = px(p['xy'])
         end = p.get('anchor') == 'end'
-        out.append(f'<rect x="-3" y="-3" width="6" height="6" fill="#a0805c" '
+        out.append(f'<rect x="-3" y="-3" width="6" height="6" fill="#c9b48f" stroke="#11171c" stroke-width="1" '
                    f'transform="translate({x:.1f} {y:.1f}) rotate(45)"/>')
-        halo(p['name'], x - 8 if end else x + 11, y + 4, '#9c8468', 10.5, 'end' if end else 'start')
+        halo(p['name'], x - 8 if end else x + 11, y + 4, '#c4b596', 10.5, 'end' if end else 'start')
     for t in m['towns']:
         x, y = px(t['xy'])
         end = t.get('anchor') == 'end'
-        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="#d4dbe2"/>')
-        halo(t['name'], x - 7 if end else x + 7, y + 4, '#c2cbd4', 12.5, 'end' if end else 'start')
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="#f1f3f5" stroke="#11171c" stroke-width="1"/>')
+        halo(t['name'], x - 7 if end else x + 7, y + 4, '#f1f3f5', 12.5, 'end' if end else 'start')
     out.append(f'<circle cx="{cx}" cy="{cy}" r="12" fill="#fff" fill-opacity="0.08" stroke="#fff" stroke-opacity="0.5"/>'
                f'<path d="M{cx - 7} {cy + 6}V{cy - 1}L{cx} {cy - 8}L{cx + 7} {cy - 1}V{cy + 6}Z" fill="#fff"/>')
     halo(site_name, cx + 16, cy - 12, '#ffffff', 13, weight=600)
@@ -172,6 +172,22 @@ def map_svg(m: dict, radar: dict, site_name: str) -> str:
     return ''.join(out)
 
 
+def _dither(img: Image.Image) -> Image.Image:
+    """Feines 4x4-Raster vor dem Abschneiden auf RGB565: ohne das bekommen dunkle Grautöne grüne und rote Flecken."""
+    bayer = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+    cell = Image.new('RGB', (4, 4))
+    cell.putdata([(b // 2, b // 4, b // 2) for b in bayer])
+    tile = Image.new('RGB', img.size)
+    for y in range(0, img.height, 4):
+        for x in range(0, img.width, 4):
+            tile.paste(cell, (x, y))
+    return ImageChops.add(img, tile)
+
+
 @lru_cache(maxsize=4)
 def map_bitmap(svg: str, fmt: str) -> bytes:
-    return encode(_png(svg, W, H).convert('RGB'), fmt)
+    """Relief aus tools/karte.py, darüber Grenzen, Gewässer, Strassen und Beschriftung."""
+    img = Image.open(RELIEF).convert('RGB')
+    top = _png(svg, W, H)
+    img.paste(top, mask=top.getchannel('A'))
+    return encode(img if fmt == 'png' else _dither(img), fmt)

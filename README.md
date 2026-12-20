@@ -15,8 +15,9 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
 | 20 massstabsgetreue Profile, je neutral und in drei Musterfarben | `app/profiles/` |
 | Browser-Vorschau | `app/static/` |
+| Karte erzeugen | `tools/karte.py` |
 
-Die Kantonsgrenze in der Karte ist schematisch; Orte, Pässe und Gipfel liegen an ihrer echten Position. Im fertigen Radar kommen die Grenzen aus swisstopo-Daten.
+Die Karte ist ein graues Relief mit Kantonsgrenzen, Seen, Flüssen und Strassen. `tools/karte.py` erzeugt sie aus offenen Daten des Bundes (© swisstopo, BAFU, ASTRA) und legt sie als `app/static/relief.jpg` und `app/static/map_uri.json` ab. Browser und Display bekommen dasselbe fertige Bild von `/api/v1/bitmap/map`.
 
 ## Endpunkte
 
