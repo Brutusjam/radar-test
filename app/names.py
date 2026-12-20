@@ -1,4 +1,5 @@
 """Deutsche Anzeigetexte: Typnamen, Städte, Airline-Farben, Helikopter."""
+import re
 
 # ICAO-Typcode -> lesbarer Name (die häufigsten Typen über der Zentralschweiz)
 TYPE_NAMES = {
@@ -114,7 +115,7 @@ PROFILE_BY_TYPE = {
     'BCS3': 'A223', 'A319': 'A319', 'A320': 'A320', 'A20N': 'A320N', 'A321': 'A321', 'A21N': 'A21N',
     'A333': 'A333', 'A339': 'A339', 'A359': 'A359', 'A35K': 'A35K', 'B738': 'B738', 'B38M': 'B38M',
     'B789': 'B789', 'B77W': 'B77W', 'E190': 'E190', 'E290': 'E290', 'E295': 'E295', 'CRJ9': 'CRJ9',
-    'DH8D': 'DH8D', 'PC24': 'PC24',
+    'DH8D': 'DH8D', 'PC24': 'PC24', 'EC45': 'H145', 'H145': 'H145',
 }
 
 # Familien für Livery-Stufe 3 (z. B. EZY_A320F gilt für A319, A320, A321 mit und ohne neo)
@@ -131,8 +132,9 @@ SCHEME_BY_AIRLINE = {
     'SWR': 'SWR', 'AUA': 'SWR',
     'EZY': 'EZY', 'EJU': 'EZY', 'EZS': 'EZY',
     'DLH': 'DLH', 'CLH': 'DLH',
+    'SAZ': 'REGA',  # nur für die H145 gezeichnet; fehlt das Profil, gilt das neutrale
 }
-SCHEME_TEXT = {'SWR': 'Rot/Weiss', 'EZY': 'Orange/Weiss', 'DLH': 'Blau/Weiss'}
+SCHEME_TEXT = {'SWR': 'Rot/Weiss', 'EZY': 'Orange/Weiss', 'DLH': 'Blau/Weiss', 'REGA': 'Rega Rot/Weiss'}
 
 
 def airline_icao(callsign: str | None) -> str | None:
@@ -152,7 +154,27 @@ AIRLINE_SHORT = {
     'EWG': 'Eurowings', 'CFG': 'Condor', 'TUI': 'TUI', 'TOM': 'TUI', 'DLA': 'Air Dolomiti', 'AEE': 'Aegean',
     'CTN': 'Croatia Airlines', 'ASL': 'Air Serbia', 'MSR': 'EgyptAir', 'SVA': 'Saudia', 'UAL': 'United',
     'DAL': 'Delta', 'AAL': 'American', 'ACA': 'Air Canada', 'SIA': 'Singapore Airlines', 'CPA': 'Cathay Pacific',
-    'HBN': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon',
+    'HBN': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon', 'SAZ': 'Rega',
 }
+
+# Halter (registered_owner aus adsbdb), an denen sich Flüge ohne Airline-Rufzeichen erkennen lassen
+OWNER_LOGO = (
+    (('rettungsflugwacht', 'rega'), 'SAZ'),
+    # Nur Flugzeuge, die Pilatus selbst gehören: Test-, Abnahme- und Werkflüge
+    (('pilatus flugzeugwerke', 'pilatus aircraft'), 'PILATUS'),
+)
+
+
+def logo_code(airline: str | None, owner: str | None) -> str | None:
+    """Welches Logo gezeigt wird: die Airline aus dem Rufzeichen, sonst ein bekannter Halter (Rega, Pilatus-Werkflug)."""
+    if airline:
+        return airline
+    o = (owner or '').lower()
+    words = set(re.findall(r'[a-zäöü]+', o))
+    for keys, code in OWNER_LOGO:
+        # Einzelwörter nur als ganzes Wort («Rega», nicht «Regatta»), Wortgruppen als Teiltext
+        if any((k in o) if ' ' in k else (k in words) for k in keys):
+            return code
+    return None
 BADGE_COLOR = {'SWR': '#e2231a', 'AUA': '#e2231a', 'EZY': '#ff6600', 'EZS': '#ff6600', 'EJU': '#ff6600',
                'DLH': '#0a1d3d', 'CLH': '#0a1d3d'}

@@ -42,6 +42,7 @@ FLIGHTS = [
     ('RYR4TQ', '4ca9a1', 'EI-HEA', 'B38M', 'A3', ('BGY', 'BRU', 'FR8827'), None, 34000, 0, 450, 32.0, 980, 700),
     ('HBVSA', '4b4c24', 'HB-VSA', 'PC24', 'A2', None, 'Privat (Beispiel)', 31000, 0, 400, -5.0, 1400, 200),
     ('SAZ21', '4b5e21', 'HB-ZRA', 'EC45', 'A7', None, 'Schweizerische Rettungsflugwacht (Rega)', 5200, 0, 110, 1.2, 1500, 980),
+    ('HBFXA', '4b4f0a', 'HB-FXA', 'PC12', 'A1', None, 'Pilatus Flugzeugwerke AG', 8000, 0, 220, -3.5, 1600, 600),
     ('HBCXY', '4b3c77', 'HB-CXY', 'C172', 'A1', None, 'Motorfluggruppe (Beispiel)', 9000, 0, 95, 9.0, 1700, 400),
 ]
 OWNERS = {'SWR': 'Swiss International Air Lines'}

@@ -98,5 +98,10 @@
   "name": "Pilatus PC-24",
   "length": 16.8,
   "span": 17.0
+ },
+ "H145": {
+  "name": "Airbus H145",
+  "length": 11.69,
+  "span": 11.0
  }
 }

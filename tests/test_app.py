@@ -142,6 +142,47 @@ def test_logo(monkeypatch):
     c = _client(monkeypatch)
     r = c.get('/api/v1/logo/SWR.svg')
     assert r.status_code == 200 and '<svg' in r.text
-    r = c.get('/api/v1/logo/VOE.svg')
-    assert r.status_code == 200 and 'VOE' in r.text
+    r = c.get('/api/v1/logo/GES.svg')
+    assert r.status_code == 200 and 'GES' in r.text  # kein Logo vorhanden: Ersatz mit Code
+    assert c.get('/api/v1/logo/PILATUS.svg').status_code == 200
     assert c.get('/api/v1/logo/x1.svg').status_code == 404
+    assert c.get('/api/v1/logo/ABCD.svg').status_code == 404
+
+
+def test_logo_code():
+    from app.names import logo_code
+    assert logo_code('SWR', 'Pilatus Flugzeugwerke AG') == 'SWR'  # Airline-Rufzeichen geht vor
+    assert logo_code(None, 'Pilatus Flugzeugwerke AG') == 'PILATUS'
+    assert logo_code(None, 'Jet Aviation AG') is None  # fremde Pilatus: kein Pilatus-Logo
+    assert logo_code(None, 'Schweizerische Rettungsflugwacht (Rega)') == 'SAZ'
+    assert logo_code(None, 'Regatta Charter GmbH') is None
+    assert logo_code(None, None) is None
+
+
+def test_logo_without_route():
+    t = state.Tracker('erstfeld', DemoSource(*ERST), 0)
+    asyncio.run(t.state())
+    src = t.src
+    by_cs = {}
+    for cs in ('SAZ21', 'HBFXA', 'HBCXY'):
+        hx = next(h for h, f in src.tracks.items() if f['cs'] == cs)
+        k = {'id': hx, 'cs': cs, 'type': None, 'reg': None, 'heli': False, 'alt_m': 1000, 'trend': 'gleich',
+             'gs_kmh': 200, 'dist_km': 5.0, 'trk': 0, '_raw': {'lat': ERST[0], 'lon': ERST[1]}}
+        by_cs[cs] = asyncio.run(t._detail(k, 0))
+    assert by_cs['SAZ21']['kind'] == 'noroute' and by_cs['SAZ21']['logo'] == '/api/v1/logo/SAZ.svg'
+    assert by_cs['HBFXA']['logo'] == '/api/v1/logo/PILATUS.svg'
+    assert by_cs['HBCXY']['logo'] is None
+
+
+def test_rega_h145_profile():
+    img = state.resolve_img('HB-ZQA', 'SAZ', 'EC45')
+    assert img['stage'] == 4 and img['url'].startswith('/api/v1/img/H145_REGA.svg')
+    assert state.resolve_img(None, None, 'EC45')['url'] == '/api/v1/img/H145_NEUTRAL.svg'
+    # Rega-Farben gibt es nur für die H145: andere Typen fallen auf neutral zurück
+    assert state.resolve_img(None, 'SAZ', 'PC24')['url'] == '/api/v1/img/PC24_NEUTRAL.svg'
+
+
+def test_h145_svg(monkeypatch):
+    c = _client(monkeypatch)
+    r = c.get('/api/v1/img/H145_REGA.svg?reg=HB-ZQA')
+    assert r.status_code == 200 and 'HB-ZQA' in r.text and '@@REG@@' not in r.text

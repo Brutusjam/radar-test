@@ -1,0 +1,177 @@
+"""Fertige Pixelbilder für das Display: Karte, Flugzeugprofile, Logos.
+
+Das ESP32 muss so kein SVG verstehen. Zwei Formate:
+  .bin  LVGL-9-Bild: 12 Byte Kopf, danach RGB565 (little-endian), direkt anzeigbar
+  .png  dasselbe Bild zum Anschauen im Browser
+Alle Bilder sind deckend auf den Hintergrund der jeweiligen Ansicht gerechnet.
+"""
+import hashlib
+import io
+import math
+import os
+import re
+import struct
+import xml.etree.ElementTree as ET
+from functools import lru_cache
+from xml.sax.saxutils import escape
+
+import resvg_py
+from PIL import Image
+
+ET.register_namespace('', 'http://www.w3.org/2000/svg')
+ET.register_namespace('xlink', 'http://www.w3.org/1999/xlink')
+W, H = 1024, 600
+PAPER = '#f5f4ef'           # Hintergrund der Detailansicht
+PROFILE_PX = (840, 250)
+LOGO_PX = (203, 58)         # grösste Breite, feste Höhe
+FONT_DIR = os.environ.get('FONT_DIR', '')   # im Container gesetzt; lokal gelten die Schriften des Systems
+LV_MAGIC, LV_RGB565 = 0x19, 0x12
+
+
+def _scale(transform: str) -> float:
+    """Massstab eines transform-Attributs (Mittel aus x und y)."""
+    f = 1.0
+    for name, args in re.findall(r'(scale|matrix)\(([^)]*)\)', transform):
+        v = [float(n) for n in re.split(r'[ ,]+', args.strip())]
+        f *= math.sqrt(abs(v[0] * v[-1] if name == 'scale' else v[0] * v[3] - v[1] * v[2]))
+    return f
+
+
+def fix_strokes(svg: str, zoom: float) -> str:
+    """Rechnet vector-effect="non-scaling-stroke" in feste Linienbreiten um: resvg kennt die Angabe nicht."""
+    if 'non-scaling-stroke' not in svg:
+        return svg
+    root = ET.fromstring(svg)
+
+    def walk(el, f):
+        f *= _scale(el.get('transform', ''))
+        if el.attrib.pop('vector-effect', '') == 'non-scaling-stroke':
+            el.set('stroke-width', f"{float(el.get('stroke-width', 1)) / f:.6f}")
+        for ch in el:
+            walk(ch, f)
+    walk(root, zoom)
+    return ET.tostring(root, encoding='unicode')
+
+
+def _png(svg: str, width: int, height: int) -> Image.Image:
+    fonts = ({'skip_system_fonts': True, 'font_dirs': [FONT_DIR], 'font_family': 'Inter', 'sans_serif_family': 'Inter'}
+             if FONT_DIR else {'font_family': 'Arial', 'sans_serif_family': 'Arial'})
+    data = resvg_py.svg_to_bytes(svg_string=svg, width=width, height=height, **fonts)
+    return Image.open(io.BytesIO(data)).convert('RGBA')
+
+
+def _flatten(img: Image.Image, bg: str) -> Image.Image:
+    out = Image.new('RGB', img.size, bg)
+    out.paste(img, mask=img.getchannel('A'))
+    return out
+
+
+def encode(img: Image.Image, fmt: str) -> bytes:
+    if fmt == 'png':
+        buf = io.BytesIO()
+        img.save(buf, 'PNG')
+        return buf.getvalue()
+    w, h = img.size
+    px = img.tobytes()
+    body = bytearray(w * h * 2)
+    r, g, b = px[0::3], px[1::3], px[2::3]
+    # RGB565 little-endian: erst gggbbbbb, dann rrrrrggg
+    body[0::2] = bytes(((gg & 0x1C) << 3) | (bb >> 3) for gg, bb in zip(g, b))
+    body[1::2] = bytes((rr & 0xF8) | (gg >> 5) for rr, gg in zip(r, g))
+    # lv_image_header_t: magic, cf, flags, w, h, stride, reserviert
+    return struct.pack('<BBHHHHH', LV_MAGIC, LV_RGB565, 0, w, h, w * 2, 0) + bytes(body)
+
+
+def etag(data: bytes) -> str:
+    return '"' + hashlib.sha256(data).hexdigest()[:20] + '"'
+
+
+def fit(w: float, h: float, box: tuple[int, int]) -> tuple[int, int]:
+    s = min(box[0] / w, box[1] / h)
+    return max(1, round(w * s)), max(1, round(h * s))
+
+
+def svg_size(svg: str) -> tuple[float, float]:
+    m = re.search(r'viewBox="\s*[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)', svg[:2000])
+    if not m:
+        raise ValueError('SVG ohne viewBox')
+    return float(m[1]), float(m[2])
+
+
+@lru_cache(maxsize=48)
+def svg_bitmap(svg: str, box: tuple[int, int], fmt: str) -> bytes:
+    w, h = svg_size(svg)
+    size = fit(w, h, box)
+    # dreifach gross rechnen und verkleinern: eingebettete Fotos und Logos fransen sonst aus
+    big = _flatten(_png(fix_strokes(svg, size[0] / w), size[0] * 3, size[1] * 3), PAPER)
+    return encode(big.resize(size, Image.Resampling.LANCZOS), fmt)
+
+
+@lru_cache(maxsize=16)
+def photo_bitmap(path: str, _mtime: float, box: tuple[int, int], fmt: str) -> bytes:
+    img = Image.open(path).convert('RGBA')
+    return encode(_flatten(img.resize(fit(*img.size, box), Image.Resampling.LANCZOS), PAPER), fmt)
+
+
+# ---------- Karte: gleiche Zeichnung wie drawMap() in static/app.js ----------
+def map_svg(m: dict, radar: dict, site_name: str) -> str:
+    (cx, cy), k = radar['center_px'], radar['px_per_km']
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+           f'font-family="Inter, sans-serif"><rect width="{W}" height="{H}" fill="#161c22"/>']
+
+    def px(p):
+        return cx + p[0] * k, cy - p[1] * k
+
+    def poly(pts, close, style):
+        d = 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in map(px, pts)) + ('Z' if close else '')
+        out.append(f'<path d="{d}" {style if close else "fill=" + chr(34) + "none" + chr(34) + " " + style}/>')
+
+    def halo(text, x, y, color, size, anchor='start', weight=400):
+        out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}" '
+                   f'fill="{color}" stroke="#11171c" stroke-width="3.5" stroke-linejoin="round" '
+                   f'paint-order="stroke">{escape(text)}</text>')
+
+    if m.get('border'):
+        poly(m['border'], True, 'fill="#202931" stroke="#7f8e9c" stroke-width="1.6" stroke-dasharray="7 5"')
+    for r in m['regions']:
+        x, y = px(r['xy'])
+        out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="11" font-weight="600" letter-spacing="3" '
+                   f'text-anchor="middle" fill="#46525e">{escape(r["name"])}</text>')
+    for line in m['lakes']:
+        poly(line, True, 'fill="#163a57" stroke="#1f4d70" stroke-width="1"')
+    for line in m['rivers']:
+        poly(line, False, 'stroke="#24587c" stroke-width="2.2"')
+    for line in m['roads']:
+        poly(line, False, 'stroke="#7a6146" stroke-width="1.4" opacity="0.8"')
+    for line in m['highway']:
+        poly(line, False, 'stroke="#b88552" stroke-width="2.4" opacity="0.85"')
+    for r in radar['rings_km']:
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k}" fill="none" stroke="#fff" stroke-opacity="0.16" '
+                   f'stroke-dasharray="3 5"/>')
+        out.append(f'<text x="{cx + r * k * 0.7071 + 4:.1f}" y="{cy - r * k * 0.7071 - 4:.1f}" font-size="11" '
+                   f'fill="#7d8996">{r} km</text>')
+    for p in m['peaks']:
+        x, y = px(p['xy'])
+        out.append(f'<path d="M{x:.1f} {y - 6:.1f}L{x + 5:.1f} {y + 3:.1f}L{x - 5:.1f} {y + 3:.1f}Z" fill="#6b7783"/>')
+        halo(f"{p['name']} {p['h']}", x + 8, y + 3, '#76828e', 10.5)
+    for p in m['passes']:
+        x, y = px(p['xy'])
+        end = p.get('anchor') == 'end'
+        out.append(f'<rect x="-3" y="-3" width="6" height="6" fill="#a0805c" '
+                   f'transform="translate({x:.1f} {y:.1f}) rotate(45)"/>')
+        halo(p['name'], x - 8 if end else x + 11, y + 4, '#9c8468', 10.5, 'end' if end else 'start')
+    for t in m['towns']:
+        x, y = px(t['xy'])
+        end = t.get('anchor') == 'end'
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="#d4dbe2"/>')
+        halo(t['name'], x - 7 if end else x + 7, y + 4, '#c2cbd4', 12.5, 'end' if end else 'start')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="12" fill="#fff" fill-opacity="0.08" stroke="#fff" stroke-opacity="0.5"/>'
+               f'<path d="M{cx - 7} {cy + 6}V{cy - 1}L{cx} {cy - 8}L{cx + 7} {cy - 1}V{cy + 6}Z" fill="#fff"/>')
+    halo(site_name, cx + 16, cy - 12, '#ffffff', 13, weight=600)
+    out.append('</svg>')
+    return ''.join(out)
+
+
+@lru_cache(maxsize=4)
+def map_bitmap(svg: str, fmt: str) -> bytes:
+    return encode(_png(svg, W, H).convert('RGB'), fmt)
