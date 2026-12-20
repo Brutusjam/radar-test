@@ -1,3 +1,4 @@
+from pathlib import Path
 """Betrieb im Container: Hintergrundabruf, Speicher, Geräteschlüssel, Pixelbilder."""
 import asyncio
 import importlib
@@ -235,3 +236,19 @@ def test_no_shared_caching_with_key(app_main):
             assert 'public' not in r.headers['cache-control']
         assert 'no-cache' in c.get('/static/app.js').headers['cache-control']
         assert 'no-store' in c.get('/api/v1/state').headers['cache-control']
+
+
+def test_map_relief(app_main):
+    """Relief hinter der Karte, Uri heller als die Nachbarkantone, Linien aus den Daten des Bundes."""
+    import json
+    from io import BytesIO
+    from PIL import Image
+    m = json.loads((Path(app_main.__file__).parent / 'static' / 'map_uri.json').read_text(encoding='utf-8'))
+    assert m['border'] and m['cantons'] and m['lakes'] and m['highway'] and 'swisstopo' in m['source']
+    with TestClient(app_main.app, headers={'Authorization': 'Bearer geheim123'}) as c:
+        img = Image.open(BytesIO(c.get('/api/v1/bitmap/map.png').content)).convert('L')
+        assert img.size == (1024, 600)
+        inside = sum(img.getpixel((x, y)) for x in range(560, 640, 4) for y in range(240, 300, 4))
+        outside = sum(img.getpixel((x, y)) for x in range(820, 900, 4) for y in range(240, 300, 4))
+        assert inside > outside * 1.3
+        assert len(set(img.crop((700, 380, 800, 440)).getdata())) > 20     # Relief statt Fläche

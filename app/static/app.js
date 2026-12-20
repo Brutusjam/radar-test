@@ -50,69 +50,17 @@ function px(x, y) {
   return [cx + x * k, cy - y * k];
 }
 
-// ---------- Karte (einmal zeichnen) ----------
+// ---------- Karte: dasselbe fertige Bild, das auch das Display bekommt ----------
 function halo(ctx, text, x, y, color, font, align = 'left') {
   ctx.font = font; ctx.textAlign = align;
   ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#11171c';
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color; ctx.fillText(text, x, y);
 }
-function poly(ctx, pts, close) {
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => { const [a, b] = px(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
-  if (close) ctx.closePath();
-}
 function drawMap() {
   const ctx = $('map').getContext('2d');
-  ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#161c22'; ctx.fillRect(0, 0, W, H);
-  if (!MAP) return;
-  if (MAP.border) {
-    poly(ctx, MAP.border, true);
-    ctx.fillStyle = '#202931'; ctx.fill();
-    ctx.setLineDash([7, 5]); ctx.strokeStyle = '#7f8e9c'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
-  }
-  ctx.letterSpacing = '3px';
-  for (const r of MAP.regions) { const [a, b] = px(...r.xy); ctx.font = '600 11px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#46525e'; ctx.fillText(r.name, a, b); }
-  ctx.letterSpacing = '0px';
-  for (const l of MAP.lakes) { poly(ctx, l, true); ctx.fillStyle = '#163a57'; ctx.fill(); ctx.strokeStyle = '#1f4d70'; ctx.lineWidth = 1; ctx.stroke(); }
-  for (const r of MAP.rivers) { poly(ctx, r); ctx.strokeStyle = '#24587c'; ctx.lineWidth = 2.2; ctx.stroke(); }
-  ctx.globalAlpha = 0.8; for (const r of MAP.roads) { poly(ctx, r); ctx.strokeStyle = '#7a6146'; ctx.lineWidth = 1.4; ctx.stroke(); }
-  ctx.globalAlpha = 0.85; for (const r of MAP.highway) { poly(ctx, r); ctx.strokeStyle = '#b88552'; ctx.lineWidth = 2.4; ctx.stroke(); }
-  ctx.globalAlpha = 1;
-  const [cx, cy] = CFG.radar.center_px, k = CFG.radar.px_per_km;
-  ctx.setLineDash([3, 5]);
-  for (const r of CFG.radar.rings_km) {
-    ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  for (const r of CFG.radar.rings_km) {
-    ctx.font = '11px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#7d8996';
-    ctx.fillText(`${r} km`, cx + r * k * 0.7071 + 4, cy - r * k * 0.7071 - 4);
-  }
-  for (const p of MAP.peaks) {
-    const [a, b] = px(...p.xy);
-    ctx.beginPath(); ctx.moveTo(a, b - 6); ctx.lineTo(a + 5, b + 3); ctx.lineTo(a - 5, b + 3); ctx.closePath(); ctx.fillStyle = '#6b7783'; ctx.fill();
-    halo(ctx, `${p.name} ${p.h}`, a + 8, b + 3, '#76828e', '10.5px Inter, sans-serif');
-  }
-  for (const p of MAP.passes) {
-    const [a, b] = px(...p.xy);
-    ctx.save(); ctx.translate(a, b); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#a0805c'; ctx.fillRect(-3, -3, 6, 6); ctx.restore();
-    const end = p.anchor === 'end';
-    halo(ctx, p.name, end ? a - 8 : a + 11, b + 4, '#9c8468', '10.5px Inter, sans-serif', end ? 'right' : 'left');
-  }
-  for (const t of MAP.towns) {
-    const [a, b] = px(...t.xy);
-    ctx.beginPath(); ctx.arc(a, b, 3, 0, Math.PI * 2); ctx.fillStyle = '#d4dbe2'; ctx.fill();
-    const end = t.anchor === 'end';
-    halo(ctx, t.name, end ? a - 7 : a + 7, b + 4, '#c2cbd4', '12.5px Inter, sans-serif', end ? 'right' : 'left');
-  }
-  // Haus in Erstfeld
-  ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - 7, cy + 6); ctx.lineTo(cx - 7, cy - 1); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx + 7, cy - 1); ctx.lineTo(cx + 7, cy + 6); ctx.closePath();
-  ctx.fillStyle = '#fff'; ctx.fill();
-  halo(ctx, ST ? ST.site_name : 'Erstfeld', cx + 16, cy - 12, '#ffffff', '600 13px Inter, sans-serif');
+  if (MAP) ctx.drawImage(MAP, 0, 0, W, H);
 }
 
 // ---------- Flugzeuge (jedes Bild neu) ----------
@@ -332,9 +280,7 @@ async function poll() {
     else {
       const s = await r.json();
       offset = s.now - Date.now() / 1000;
-      const siteChanged = !ST || ST.site_name !== s.site_name;
       ST = s; lastOk = Date.now(); lastErr = '';
-      if (siteChanged) drawMap();
       if (currentView() === 'nearest') renderDetail();
     }
   } catch (e) { lastErr = 'Keine Verbindung zum Server'; }
@@ -378,7 +324,9 @@ window.addEventListener('resize', fit);
 (async function init() {
   fit();
   try { const r = await fetch('/api/v1/config'); if (r.ok) CFG = { ...CFG, ...(await r.json()) }; } catch (e) { /* Standardwerte */ }
-  try { const r = await fetch('/static/map_uri.json'); if (r.ok) MAP = await r.json(); } catch (e) { /* ohne Karte */ }
+  const img = new Image();
+  img.onload = () => { MAP = img; drawMap(); };   // ohne Karte bleibt der Hintergrund dunkel
+  img.src = '/api/v1/bitmap/map.png';
   if (document.fonts) await document.fonts.ready;
   drawMap();
   poll();
