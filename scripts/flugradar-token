@@ -1,0 +1,15 @@
+#!/bin/bash
+# Fragt den Cloudflare-Token verdeckt ab, trägt ihn in .env ein und startet den Tunnel.
+set -euo pipefail
+cd /opt/flugradar
+read -rsp 'Cloudflare-Token einfügen und Enter drücken (wird nicht angezeigt): ' T; echo
+T=$(printf '%s' "$T" | tr -d '[:space:]')
+[[ $T =~ ^eyJ[A-Za-z0-9+/=_-]{50,}$ ]] || { echo 'Das sieht nicht wie ein Tunnel-Token aus (beginnt mit eyJ). Nichts geändert.'; exit 1; }
+umask 077
+grep -vE '^(TUNNEL_TOKEN|COMPOSE_PROFILES)=' .env > .env.neu
+printf 'TUNNEL_TOKEN=%s\nCOMPOSE_PROFILES=tunnel\n' "$T" >> .env.neu
+mv .env.neu .env
+APP_VERSION=$(git rev-parse --short HEAD) docker compose up -d
+sleep 8
+if docker compose logs --since 60s cloudflared 2>&1 | grep -q 'Registered tunnel connection'; then echo 'Tunnel ist verbunden.'
+else echo 'Noch keine Verbindung. Letzte Meldungen:'; docker compose logs --tail 5 cloudflared; fi
