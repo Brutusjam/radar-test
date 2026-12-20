@@ -110,7 +110,7 @@ async def state(site: str = 'erstfeld', source: str | None = None):
     return JSONResponse(await t.state(), headers={'Cache-Control': 'no-store'})
 
 
-PROFILE_RE = re.compile(r'^[A-Z0-9]{3,5}_(NEUTRAL|SWR|EZY|DLH)$')
+PROFILE_RE = re.compile(r'^[A-Z0-9]{3,5}_(NEUTRAL|SWR|EZY|DLH|REGA)$')
 REG_RE = re.compile(r'^[A-Z0-9-]{2,10}$')
 _svg_cache: dict[str, str] = {}
 
@@ -127,7 +127,7 @@ async def profile_svg(name: str, reg: str | None = None):
 
 
 LOGO_DIR = HERE / 'logos'
-ICAO_RE = re.compile(r'^[A-Z]{3}$')
+ICAO_RE = re.compile(r'^[A-Z]{3}$|^PILATUS$')  # Airline-ICAO, dazu Pilatus-Werkflüge (kein ICAO-Code)
 
 
 @app.get('/api/v1/logo/{code}.svg')

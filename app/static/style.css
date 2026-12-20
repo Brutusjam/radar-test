@@ -61,7 +61,7 @@ html, body { margin: 0; background: #0c0f12; color: #dfe5ea; font-family: var(--
 .nr-type { font-size: 46px; font-weight: 800; line-height: 1.05; }
 .nr-sub { font-size: 19px; color: #3c3b37; }
 .d-air { display: flex; align-items: center; gap: 16px; margin-top: 18px; min-width: 0; }
-.d-logo { width: 58px; height: 58px; border-radius: 9px; flex: none; }
+.d-logo { width: auto; height: 58px; max-width: 203px; border-radius: 9px; flex: none; } /* Schriftzug-Logos sind breiter als hoch */
 .d-airtxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .d-title { font-size: 30px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-title .t { font-weight: 500; }
