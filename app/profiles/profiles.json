@@ -143,5 +143,10 @@
   "name": "Airbus H125",
   "length": 10.93,
   "span": 10.69
+ },
+ "PC21": {
+  "name": "Pilatus PC-21",
+  "length": 11.232,
+  "span": 9.108
  }
 }
