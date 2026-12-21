@@ -127,12 +127,23 @@ FAMILY = {
     'E170': 'E1F', 'E75L': 'E1F', 'E190': 'E1F', 'E195': 'E1F', 'E290': 'E2F', 'E295': 'E2F',
 }
 
-# Musterfarben (ohne Logos) für Stufe 4: Airline-ICAO -> Farbschema der Profile
+# Airline-ICAO -> Farbschema der Profile. Fehlt das Profil für einen Typ, gilt das neutrale.
 SCHEME_BY_AIRLINE = {
     'SWR': 'SWR', 'AUA': 'SWR',
     'EZY': 'EZY', 'EJU': 'EZY', 'EZS': 'EZY',
     'DLH': 'DLH', 'CLH': 'DLH',
-    'SAZ': 'REGA',  # nur für die H145 gezeichnet; fehlt das Profil, gilt das neutrale
+    'SAZ': 'REGA',  # nur für die H145 gezeichnet
+    'RYR': 'RYR', 'EWG': 'EWG', 'BAW': 'BAW', 'AFR': 'AFR', 'WZZ': 'WZZ',
+}
+# Ganze Bemalung mit Schriftzug und Heckmotiv (tools/liveries.py): zählt als Stufe 2, die übrigen Schemen als Stufe 4
+LIVERY_SCHEMES = {'RYR', 'EWG', 'BAW', 'AFR', 'WZZ'}
+# Weitere Rufzeichen derselben Airline: gleiches Logo, gleiche Bemalung
+AIRLINE_ALIAS = {
+    'RGA': 'SAZ',                               # Rega
+    'RUK': 'RYR',                               # Ryanair UK
+    'CFE': 'BAW', 'EFW': 'BAW', 'SHT': 'BAW',   # BA Cityflyer, BA Euroflyer, British Airways Shuttle
+    'HOP': 'AFR',                               # Air France Hop
+    'WMT': 'WZZ', 'WUK': 'WZZ',                 # Wizz Air Malta, Wizz Air UK
 }
 SCHEME_TEXT = {'SWR': 'Rot/Weiss', 'EZY': 'Orange/Weiss', 'DLH': 'Blau/Weiss', 'REGA': 'Rega Rot/Weiss'}
 
@@ -154,7 +165,7 @@ AIRLINE_SHORT = {
     'EWG': 'Eurowings', 'CFG': 'Condor', 'TUI': 'TUI', 'TOM': 'TUI', 'DLA': 'Air Dolomiti', 'AEE': 'Aegean',
     'CTN': 'Croatia Airlines', 'ASL': 'Air Serbia', 'MSR': 'EgyptAir', 'SVA': 'Saudia', 'UAL': 'United',
     'DAL': 'Delta', 'AAL': 'American', 'ACA': 'Air Canada', 'SIA': 'Singapore Airlines', 'CPA': 'Cathay Pacific',
-    'HBN': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon', 'SAZ': 'Rega',
+    'HBN': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon', 'SAZ': 'Rega', 'RGA': 'Rega',
 }
 
 # Halter (registered_owner aus adsbdb), an denen sich Flüge ohne Airline-Rufzeichen erkennen lassen
@@ -168,7 +179,7 @@ OWNER_LOGO = (
 def logo_code(airline: str | None, owner: str | None) -> str | None:
     """Welches Logo gezeigt wird: die Airline aus dem Rufzeichen, sonst ein bekannter Halter (Rega, Pilatus-Werkflug)."""
     if airline:
-        return airline
+        return AIRLINE_ALIAS.get(airline, airline)
     o = (owner or '').lower()
     words = set(re.findall(r'[a-zäöü]+', o))
     for keys, code in OWNER_LOGO:

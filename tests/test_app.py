@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import xml.etree.ElementTree as ET
 
 import pytest
 from fastapi.testclient import TestClient
@@ -186,3 +187,30 @@ def test_h145_svg(monkeypatch):
     c = _client(monkeypatch)
     r = c.get('/api/v1/img/H145_REGA.svg?reg=HB-ZQA')
     assert r.status_code == 200 and 'HB-ZQA' in r.text and '@@REG@@' not in r.text
+
+
+def test_gezeichnete_liveries():
+    from app import names, state
+    from app.main import PROFILE_RE
+    img = state.resolve_img('EI-DYZ', 'RYR', 'B738')
+    assert img['stage'] == 2 and img['url'] == '/api/v1/img/B738_RYR.svg?reg=EI-DYZ'
+    # Ryanairs A320 gehören Lauda: keine Ryanair-Bemalung
+    assert state.resolve_img(None, 'RYR', 'A320')['stage'] == 5
+    assert state.resolve_img(None, 'SWR', 'A320')['stage'] == 4
+    for scheme in names.LIVERY_SCHEMES:
+        files = list(state.PROFILE_DIR.glob(f'*_{scheme}.svg'))
+        assert files, scheme
+        for f in files:
+            svg = f.read_text(encoding='utf-8')
+            ET.fromstring(svg)
+            assert PROFILE_RE.match(f.stem) and svg.count('@@REG@@') == 1, f.name
+
+
+def test_weitere_rufzeichen():
+    from app import names, state
+    assert names.logo_code('RGA', None) == 'SAZ' and names.logo_code('WMT', None) == 'WZZ'
+    assert names.logo_code('SWR', None) == 'SWR'
+    t = state.Tracker('erstfeld', None)
+    t.combos['RGA_EC45'] = {'4b3305'}
+    t.combos['WMT_A21N'] = {'4d2000'}
+    assert {r['combo']: r['stage'] for r in t.stats()} == {'RGA_EC45': 4, 'WMT_A21N': 2}
