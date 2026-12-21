@@ -116,7 +116,12 @@ PROFILE_BY_TYPE = {
     'A333': 'A333', 'A339': 'A339', 'A359': 'A359', 'A35K': 'A35K', 'B738': 'B738', 'B38M': 'B38M',
     'B789': 'B789', 'B77W': 'B77W', 'E190': 'E190', 'E290': 'E290', 'E295': 'E295', 'CRJ9': 'CRJ9',
     'DH8D': 'DH8D', 'PC24': 'PC24', 'EC45': 'H145', 'H145': 'H145',
+    'BCS1': 'BCS1', 'E195': 'E195', 'B737': 'B737', 'B788': 'B788', 'B78X': 'B78X', 'A332': 'A332',
+    'PC12': 'PC12', 'AS50': 'H125',
 }
+
+# Ohne Airline-Kennung, mit Schweizer Kennzeichen: Werkslivery des Herstellers (Pilatus fliegt ab Buochs)
+HOME_LIVERY = {'PC12': 'PILATUS'}
 
 # Familien für Livery-Stufe 3 (z. B. EZY_A320F gilt für A319, A320, A321 mit und ohne neo)
 FAMILY = {

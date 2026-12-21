@@ -28,10 +28,10 @@ NUM = re.compile(r'-?\d*\.?\d+(?:e-?\d+)?')
 FLEET = {
     'RYR': ('B738', 'B38M'),
     'EWG': ('A319', 'A320', 'A320N', 'A21N'),
-    'BAW': ('A319', 'A320', 'A320N', 'A321', 'A21N', 'A35K', 'B789', 'B77W', 'E190'),
-    'AFR': ('A319', 'A320', 'A321', 'A223', 'A359', 'B789', 'B77W', 'E190'),
+    'BAW': ('A319', 'A320', 'A320N', 'A321', 'A21N', 'A35K', 'B788', 'B789', 'B78X', 'B77W', 'E190'),
+    'AFR': ('A319', 'A320', 'A321', 'A223', 'A359', 'B789', 'B78X', 'B77W', 'E190'),
     'WZZ': ('A320', 'A320N', 'A321', 'A21N'),
-    'SWISS': ('A223', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B77W'),
+    'SWISS': ('BCS1', 'A223', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B77W', 'E195'),
     'EASYJET': ('A319', 'A320', 'A320N', 'A21N'),
     'LUFTHANSA': ('A319', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B789'),
 }
@@ -209,17 +209,19 @@ class Profile:
         self.win_top = (front[1] - self.top) / (self.bottom - self.top)
         self.win_bot = (front[1] + front[2] - self.top) / (self.bottom - self.top)
         self._measure()
-        self.win_s = front[0] / self.length
+        self.win_s = (front[0] - self.nose) / self.length
 
     def _measure(self):
         """Länge und Kanten des Leitwerks am gerenderten Umriss."""
-        k, x0, y0, w, h = 20, -1, -21, 78, 22
+        k, x0, y0, w, h = 20, -3, -21, 80, 22
         img = _render(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {w} {h}" width="{w * k}" height="{h * k}">'
                       f'<clipPath id="f"><path d="{self.fin}"/></clipPath><g clip-path="url(#f)">'
                       f'<path d="{self.outline[1]}"/></g></svg>').getchannel('A').point(lambda a: 255 if a > 127 else 0)
         all_ = _render(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {w} {h}" width="{w * k}" height="{h * k}">'
                        f'<path d="{self.outline[1]}"/></svg>').getchannel('A').getbbox()
-        self.length = all_[2] / k + x0
+        nose = all_[0] / k + x0
+        self.nose = nose if nose < -0.5 else 0.0     # die 787-9 beginnt links vom Nullpunkt
+        self.length = all_[2] / k + x0 - self.nose
         box = img.getbbox()
         self.tip = box[1] / k + y0
         self.root = self.top
@@ -234,7 +236,7 @@ class Profile:
         return self.root + (self.tip - self.root) * v
 
     def body(self, s, r):
-        return s * self.length, self.top + (self.bottom - self.top) * r
+        return self.nose + s * self.length, self.top + (self.bottom - self.top) * r
 
     def at_fin(self, u, v):
         le, te = (m * (v - 0.35) + b for m, b in self.edge)

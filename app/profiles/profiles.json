@@ -103,5 +103,45 @@
   "name": "Airbus H145",
   "length": 11.69,
   "span": 11.0
+ },
+ "E195": {
+  "name": "Embraer 195",
+  "length": 38.65,
+  "span": 28.72
+ },
+ "BCS1": {
+  "name": "Airbus A220-100",
+  "length": 35.0,
+  "span": 35.1
+ },
+ "B788": {
+  "name": "Boeing 787-8",
+  "length": 56.72,
+  "span": 60.12
+ },
+ "B78X": {
+  "name": "Boeing 787-10",
+  "length": 68.28,
+  "span": 60.12
+ },
+ "B737": {
+  "name": "Boeing 737-700",
+  "length": 33.63,
+  "span": 35.79
+ },
+ "A332": {
+  "name": "Airbus A330-200",
+  "length": 58.82,
+  "span": 60.3
+ },
+ "PC12": {
+  "name": "Pilatus PC-12",
+  "length": 14.4,
+  "span": 16.28
+ },
+ "H125": {
+  "name": "Airbus H125",
+  "length": 10.93,
+  "span": 10.69
  }
 }
