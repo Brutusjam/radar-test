@@ -120,8 +120,9 @@ PROFILE_BY_TYPE = {
     'PC12': 'PC12', 'PC21': 'PC21', 'AS50': 'H125',
 }
 
-# Ohne Airline-Kennung, mit Schweizer Kennzeichen: Werkslivery des Herstellers (Pilatus fliegt ab Buochs)
-HOME_LIVERY = {'PC12': 'PILATUS'}
+# Ohne Airline-Kennung entscheidet das Kennzeichen: Profil -> (Kennzeichen-Anfang, Livery).
+# PC-12 mit HB-: Werkslivery von Pilatus (Buochs); PC-21 mit A-: Schweizer Luftwaffe (Pilotenschule Emmen)
+REG_LIVERY = {'PC12': ('HB-', 'PILATUS'), 'PC21': ('A-', 'LUFTWAFFE')}
 
 # Familien für Livery-Stufe 3 (z. B. EZY_A320F gilt für A319, A320, A321 mit und ohne neo)
 FAMILY = {

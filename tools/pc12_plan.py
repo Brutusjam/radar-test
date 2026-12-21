@@ -245,7 +245,7 @@ PC12 = {'code': 'PC12', 'name': 'Pilatus PC-12', 'length': LENGTH, 'label': '14,
         'wheels': ((2.52, 0.225), (6.03, 0.28)), 'prop': (0.56, -1.68, 1.335), 'reg': (10.85, -1.66, 0.25)}
 
 
-def profile_svg(spec, scheme, body_d, windows, lines_b64, livery):
+def profile_svg(spec, scheme, body_d, windows, lines_b64, livery, reg_fill='#6b6962'):
     """Profil-SVG im Format der übrigen Profile: 840 x 250 px, Meter mit Boden bei y=0, Nase bei x=0."""
     L, code = spec['length'], spec['code']
     pid = f'p{code.lower()}{scheme.lower()}'
@@ -284,7 +284,7 @@ def profile_svg(spec, scheme, body_d, windows, lines_b64, livery):
            f'<image href="data:image/png;base64,{lines_b64}" x="{x0}" y="{-H}" width="{W:.2f}" height="{H}" '
            'preserveAspectRatio="none" opacity="0.62"></image>'
            f'<path d="{body_d}" fill="none" stroke="#a8a59c" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>'
-           f'<text x="{rx}" y="{ry}" font-size="{rs}" font-family="Inter, sans-serif" font-weight="600" fill="#6b6962" '
+           f'<text x="{rx}" y="{ry}" font-size="{rs}" font-family="Inter, sans-serif" font-weight="600" fill="{reg_fill}" '
            'text-anchor="middle">@@REG@@</text>'
            f'{PERSON}</g>'
            f'<g stroke="#8b887f" stroke-width="1"><line x1="{nose:.3f}" y1="225" x2="{nose:.3f}" y2="235"></line>'

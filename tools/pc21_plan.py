@@ -277,14 +277,31 @@ def main(D, cols):
 
     spec = {'code': 'PC21', 'name': 'Pilatus PC-21', 'length': LENGTH, 'label': '11,2', 'height': max(HEIGHT, round(top, 2)),
             'raster': (X0, X1, H1), 'gloss': (-(top - 0.05), -0.6), 'spinner': (-0.1, -1.95, 0.85, 0.75),
-            'wheels': (wheel(1120, 1290), wheel(1945, 2125)), 'prop': (0.88, -1.66, 1.194), 'reg': (8.55, -1.62, 0.2)}
+            'wheels': (wheel(1120, 1290), wheel(1945, 2125)), 'prop': (0.88, -1.66, 1.194), 'reg': (7.75, -1.56, 0.2)}
     print('Massstab', round(ppm, 2), 'px/m; Neigung', round(math.degrees(th), 2), 'Grad; Länge',
           round(max(p[0] for p in outline) - xn, 3), 'm; Höhe', round(top, 3), 'm; Räder', spec['wheels'])
     return spec, body_d, glass, lines_b64
 
 
+def luftwaffe():
+    """Schweizer Luftwaffe (seit 2012): fast ganz rot mit feiner weisser Zierlinie, Hoheitszeichen
+    (weisses Kreuz im roten Quadrat mit weissem Rand) am Seitenleitwerk. Vereinfacht gezeichnet."""
+    red = '<rect x="-0.2" y="-4.5" width="11.7" height="4.5" fill="#d52b1e"></rect>'
+    belly = '<path d="M-0.2 -1.05 C3 -1.2 7 -1.35 11.5 -1.5 V0 H-0.2 Z" fill="#000" fill-opacity="0.1"></path>'
+    line = ('<path d="M0.95 -1.62 C3 -1.66 5.5 -1.72 7.5 -1.8 C9 -1.86 10.3 -1.93 11.3 -1.99" fill="none" '
+            'stroke="#fff" stroke-width="0.05"></path>')
+    s, cx, cy = 0.38, 9.98, -3.2
+    w, l = s * 0.2, s * 0.6
+    mark = (f'<rect x="{cx - s / 2 - 0.03:.3f}" y="{cy - s / 2 - 0.03:.3f}" width="{s + 0.06:.3f}" height="{s + 0.06:.3f}" fill="#fff"></rect>'
+            f'<rect x="{cx - s / 2:.3f}" y="{cy - s / 2:.3f}" width="{s}" height="{s}" fill="#d52b1e"></rect>'
+            f'<g fill="#fff"><rect x="{cx - w / 2:.3f}" y="{cy - l / 2:.3f}" width="{w:.3f}" height="{l:.3f}"></rect>'
+            f'<rect x="{cx - l / 2:.3f}" y="{cy - w / 2:.3f}" width="{l:.3f}" height="{w:.3f}"></rect></g>')
+    return red + belly + line + mark
+
+
 def write(spec, body_d, glass, lines_b64):
     profile_svg(spec, 'NEUTRAL', body_d, glass, lines_b64, '')
+    profile_svg(spec, 'LUFTWAFFE', body_d, glass, lines_b64, luftwaffe(), reg_fill='#fff')
     meta_path = PROFILES / 'profiles.json'
     meta = json.loads(meta_path.read_text(encoding='utf-8'))
     meta['PC21'] = {'name': 'Pilatus PC-21', 'length': LENGTH, 'span': SPAN}
