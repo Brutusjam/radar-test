@@ -8,6 +8,11 @@ docker build -q -t flugradar-sim -f sim/Dockerfile . >/dev/null
 mkdir -p sim/out
 docker run --rm --security-opt seccomp=unconfined -v "$root:/fw:ro" -v "$root/sim/out:/out" flugradar-sim bash -c '
   set -e
+  # Firmware-Update: die Kopfdateien von ESP-IDF sind hier leer, alles Nötige steht in idf.h
+  mkdir -p /tmp/idf; for h in bootloader_common esp_app_desc esp_app_format esp_crt_bundle esp_http_client esp_log esp_ota_ops esp_timer; do : > /tmp/idf/$h.h; done
+  cc -std=gnu11 -g -O1 -Wall -Wextra -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+     -I/tmp/idf -I/fw/sim -I/usr/include/cjson /fw/sim/ota_test.c -lcjson -lmbedcrypto -o /tmp/ota_test
+  setarch -R /tmp/ota_test
   mkdir -p /tmp/o; cd /tmp/o
   printf "%s\n" /fw/sim/sim.c /fw/components/ui/*.c /fw/components/ui/fonts/*.c | xargs -P 8 -n 1 \
     cc -c -std=gnu11 -g -O1 -Wall -Wextra -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=undefined \

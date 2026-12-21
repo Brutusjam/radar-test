@@ -78,8 +78,9 @@ void app_main(void)
             level += want > level ? 1 : -1;
             board_backlight(level);
         }
-        if (setup) {
-            // während der Einrichtung zählt die Zeit ohne Daten nicht
+        if (setup && !net_on_trial()) {
+            // während der Einrichtung zählt die Zeit ohne Daten nicht. Ausser nach einem Update:
+            // findet die neue Firmware das WLAN nicht mehr, führt nur ein Neustart zur alten zurück
         } else if (esp_timer_get_time() / 1000000 - net_ok_s() > NO_DATA_S && esp_timer_get_time() / 1000000 > NO_DATA_S) {
             ESP_LOGE(TAG, "Lange keine Daten, Neustart");
             esp_restart();

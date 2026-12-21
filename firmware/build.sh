@@ -17,6 +17,9 @@ for a in "$@"; do
     *) echo "Unbekannte Angabe: $a" >&2; exit 1 ;;
   esac
 done
+# Der Name gehört zur Version: Displays laden nur eine Firmware mit anderer Version
+[ "$panel" = V2 ] || ver=$ver-$panel
+[ -z "$rev1" ] || ver=$ver-rev1
 mkdir -p dist
 docker run --rm -v "$root:/src:ro" -v "$root/dist:/dist" -v flugradar-build:/work -e VER="$ver" -e PANEL="$panel" -e REV1="$rev1" espressif/idf:v5.5.7 bash -c '
   set -e

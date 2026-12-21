@@ -269,9 +269,28 @@ async def config(site: str = 'erstfeld'):
             'radar': RADAR, 'map_bin': f'/api/v1/bitmap/map.bin?site={site}'}
 
 
+# ---------- Firmware-Updates, Ablegen mit «python -m app.firmware» ----------
+def _offer(req: Request) -> dict | None:
+    if not req.state.device:
+        raise HTTPException(403, 'Nur mit Geräteschlüssel')
+    return store.firmware()
+
+
 @app.get('/api/v1/firmware')
-async def firmware():
-    return {'version': None, 'url': None, 'note': 'Noch keine Firmware – Testphase mit Browser-Vorschau.'}
+def firmware(req: Request):
+    f = _offer(req)
+    body = {k: f[k] for k in ('version', 'size', 'sha256')} if f else {'version': None, 'size': None, 'sha256': None}
+    # Die Prüfsumme in der Adresse: Wechselt das Angebot dazwischen, gibt es 404 statt der falschen Datei
+    body['url'] = f'/api/v1/firmware/{f["sha256"]}.bin' if f else None
+    return JSONResponse(body, headers={'Cache-Control': 'no-store'})
+
+
+@app.get('/api/v1/firmware/{sha256}.bin')
+def firmware_file(req: Request, sha256: str):
+    f = _offer(req)
+    if not f or sha256 != f['sha256']:
+        raise HTTPException(404, 'Diese Firmware wird nicht angeboten')
+    return FileResponse(f['file'], media_type='application/octet-stream', headers={'Cache-Control': 'private, no-store'})
 
 
 @app.post('/api/v1/heartbeat')
