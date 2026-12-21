@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Übersetzt die Firmware in Docker, ohne Installation auf dem PC. Ergebnis: dist/flugradar.bin (alles in einer Datei)
+# Übersetzt die Firmware in Docker, ohne Installation auf dem PC. Ergebnis in dist/, aufspielen mit tools/flash.py
 #   ./build.sh              normal
 #   ./build.sh V1           für die ältere Ausführung des Bildschirms
 # Der Zwischenstand liegt im Docker-Volume flugradar-build, der zweite Lauf geht deshalb viel schneller.
@@ -17,7 +17,8 @@ docker run --rm -v "$root:/src:ro" -v "$root/dist:/dist" -v flugradar-build:/wor
   cat sdkconfig.defaults > sdkconfig.build; echo "CONFIG_FR_PANEL_$PANEL=y" >> sdkconfig.build
   if ! cmp -s sdkconfig.build sdkconfig.last; then rm -f sdkconfig; cp sdkconfig.build sdkconfig.last; fi
   idf.py -DIDF_TARGET=esp32p4 -DSDKCONFIG_DEFAULTS=sdkconfig.build build
-  cd build && esptool.py --chip esp32p4 merge_bin -o /dist/flugradar.bin @flash_args >/dev/null
-  cp flugradar.bin /dist/flugradar-app.bin; cp ../dependencies.lock /dist/
+  # einzelne Teile statt einer Gesamtdatei: die würde WLAN und Geräteschlüssel mit Leerraum überschreiben
+  rm -rf /dist/*
+  cd build && cp --parents flash_args $(grep -oE "[^ ]+\.bin" flash_args) /dist/ && cp ../dependencies.lock /dist/
   grep -E "^CONFIG_(ESP_HOSTED_SDIO_(PIN|CLOCK|GPIO_RESET_SL)|ESP32P4_REV_MIN_FULL|SPIRAM_SPEED|FR_|LV_USE_CLIB)" /work/sdkconfig > /dist/config.txt'
-ls -l dist
+ls -lR dist

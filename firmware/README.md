@@ -9,6 +9,7 @@ Für das Guition **JC1060P470C** (ESP32-P4 mit ESP32-C6 für WLAN, 7 Zoll, 1024�
 | WLAN, Uhrzeit, HTTPS zum Server, Lebenszeichen | `main/net.c` |
 | Start, Helligkeit, Neustart bei Stillstand | `main/main.c` |
 | PC-Simulator der Anzeige | `sim/` |
+| Firmware aufspielen | `tools/flash.py` |
 | Serveradresse und Schlüssel aufspielen | `tools/provision.py` |
 
 Die Anzeige ist normales C mit LVGL 9.3 und hängt nicht vom Board ab. Der Simulator übersetzt denselben Code für den PC, zeichnet die Bildschirme mit Beispieldaten des Servers als PNG und prüft dabei kaputte Antworten, Bilder und die WLAN-Einrichtung:
@@ -23,24 +24,26 @@ firmware/sim/run.sh        # Ergebnis in firmware/sim/out/
 Braucht nur Docker. ESP-IDF 5.5.7 kommt als Image von Espressif.
 
 ```bash
-firmware/build.sh          # Ergebnis: firmware/dist/flugradar.bin
+firmware/build.sh          # Ergebnis in firmware/dist/
 firmware/build.sh V1       # für die ältere Ausführung des Bildschirms
 ```
 
 ## Erstes Aufspielen
 
 1. Auf dem PC einmalig: `pip install esptool esp-idf-nvs-partition-gen`
-2. Board per USB-C an den PC. Den Anschluss zeigt der Geräte-Manager unter «Anschlüsse (COM & LPT)», zum Beispiel `COM5`.
+2. Board per USB-C an den PC. Den Anschluss zeigt der Geräte-Manager unter «Anschlüsse (COM & LPT)», zum Beispiel `COM7`. Es ist der Eintrag, der beim Einstecken neu erscheint; «Bluetooth»-Einträge gehören nicht dazu.
 3. Firmware aufspielen:
    ```bash
-   python -m esptool --chip esp32p4 --port COM5 write_flash 0x0 firmware/dist/flugradar.bin
+   python firmware/tools/flash.py COM7
    ```
-4. Auf dem Server einen Geräteschlüssel anlegen: `docker compose exec app python -m app.devices add <name>`
-5. Serveradresse und Schlüssel aufspielen. Beides wird verdeckt abgefragt und landet weder im Code noch auf GitHub:
+4. Auf dem Server einen Geräteschlüssel anlegen: `docker compose exec app python -m app.devices add <name>`. Er wird nur dieses eine Mal angezeigt.
+5. Serveradresse und Schlüssel aufspielen. Den Schlüssel fragt das Skript verdeckt ab, er landet weder im Code noch auf GitHub:
    ```bash
-   python firmware/tools/provision.py COM5
+   python firmware/tools/provision.py COM7
    ```
 6. Am Display das WLAN antippen und das Passwort eingeben. Später öffnet langes Drücken (2 Sekunden) die Einrichtung wieder, etwa für das WLAN beim Aufstellort.
+
+Eine neue Firmware spielt man später mit demselben Befehl wie in Schritt 3 auf. Schlüssel und WLAN bleiben erhalten, weil `flash.py` diese Bereiche nicht anfasst. Ganz leeren lässt sich das Gerät mit `python -m esptool --chip esp32p4 --port COM7 erase_flash`; danach sind alle Schritte nötig.
 
 ## Wenn das Bild nicht stimmt
 

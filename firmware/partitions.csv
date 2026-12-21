@@ -1,5 +1,5 @@
 # Zwei Plätze für die Firmware, damit spätere Updates über das Internet möglich sind.
-# fctry enthält Serveradresse und Geräteschlüssel (tools/provision.py) und bleibt beim Aufspielen erhalten.
+# fctry enthält Serveradresse und Geräteschlüssel (tools/provision.py). tools/flash.py lässt nvs und fctry stehen.
 nvs,      data, nvs,   0x9000,   0x6000
 otadata,  data, ota,   0xf000,   0x2000
 fctry,    data, nvs,   0x11000,  0x6000

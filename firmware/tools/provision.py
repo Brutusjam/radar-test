@@ -1,7 +1,7 @@
 """Schreibt Serveradresse und Geräteschlüssel auf das Display (Bereich «fctry», bleibt bei Updates erhalten).
 
     pip install esptool esp-idf-nvs-partition-gen
-    python tools/provision.py COM5
+    python tools/provision.py COM7
 
 Der Schlüssel wird verdeckt abgefragt und nur in eine temporäre Datei geschrieben, die danach gelöscht wird.
 Einen Schlüssel erzeugt man auf dem Server mit:  python -m app.devices add <name>
