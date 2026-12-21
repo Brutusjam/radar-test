@@ -1,0 +1,27 @@
+menu "Flugradar"
+    choice FR_PANEL
+        prompt "Ausführung des Bildschirms (JC1060P470C)"
+        default FR_PANEL_V2
+        help
+            Von aussen nicht zu unterscheiden. Streifen oder eine einfarbige Fläche statt eines Bildes
+            heissen: die andere Ausführung wählen.
+        config FR_PANEL_V2
+            bool "V2, neuere Lieferungen"
+        config FR_PANEL_V1
+            bool "V1, ältere Lieferungen"
+    endchoice
+    config FR_LCD_RST
+        int "GPIO für den Reset des Bildschirms"
+        default 0
+        help
+            Meist 0, bei einzelnen älteren Boards 27 oder 5.
+    config FR_LCD_CLK_MHZ
+        int "Pixeltakt in MHz"
+        default 52
+        help
+            52 wie in der Firmware des Herstellers, das ergibt 61 Bilder pro Sekunde. Mit 48 sind es 56,
+            dabei flackert das Bild am Rand.
+    config FR_ROTATE_180
+        bool "Bild um 180 Grad drehen"
+        default y
+endmenu
