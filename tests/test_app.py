@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import xml.etree.ElementTree as ET
 
 import pytest
 from fastapi.testclient import TestClient
@@ -45,7 +46,7 @@ def test_city_names():
 
 
 def test_resolve_img_stages():
-    assert state.resolve_img('HB-JCA', 'SWR', 'BCS3')['stage'] == 4
+    assert state.resolve_img('HB-JCA', 'SWR', 'BCS3')['stage'] == 2
     assert state.resolve_img(None, 'KLM', 'B738')['stage'] == 5
     assert state.resolve_img(None, 'SWR', 'C172') is None
 
@@ -131,7 +132,7 @@ def test_live_source_parsing():
     n = s['nearest']
     assert n['cs'] == 'SWR1730' and n['flight'] == 'LX1730' and n['kind'] == 'route'
     assert n['from'] == {'iata': 'ZRH', 'city': 'Zürich'} and n['to'] == {'iata': 'FCO', 'city': 'Rom'}
-    assert n['type'] == 'Airbus A220-300' and n['img']['stage'] == 4 and n['trend'] == 'steigt'
+    assert n['type'] == 'Airbus A220-300' and n['img']['stage'] == 2 and n['trend'] == 'steigt'
     assert n['airline_short'] == 'Swiss' and n['logo'] == '/api/v1/logo/SWR.svg'
     assert n['alt_m'] == round((24300 * 0.3048 - 49) / 10) * 10
     heli = [c for c in s['contacts'] if c['id'] == '4b0000'][0]
@@ -186,3 +187,35 @@ def test_h145_svg(monkeypatch):
     c = _client(monkeypatch)
     r = c.get('/api/v1/img/H145_REGA.svg?reg=HB-ZQA')
     assert r.status_code == 200 and 'HB-ZQA' in r.text and '@@REG@@' not in r.text
+
+
+def test_gezeichnete_liveries():
+    from app import names, state
+    from app.main import PROFILE_RE
+    img = state.resolve_img('EI-DYZ', 'RYR', 'B738')
+    assert img['stage'] == 2 and img['url'] == '/api/v1/img/B738_RYR.svg?reg=EI-DYZ'
+    # Ryanairs A320 gehören Lauda: keine Ryanair-Bemalung
+    assert state.resolve_img(None, 'RYR', 'A320')['stage'] == 5
+    assert state.resolve_img(None, 'EJU', 'A320')['url'] == '/api/v1/img/A320_EASYJET.svg'
+    # Austrian teilt nur die einfachen Farben mit Swiss, nicht den Schriftzug
+    assert state.resolve_img(None, 'SWR', 'A320')['url'] == '/api/v1/img/A320_SWISS.svg'
+    assert state.resolve_img(None, 'AUA', 'A320')['url'] == '/api/v1/img/A320_SWR.svg'
+    # Typ ohne gezeichnete Livery: einfache Farben
+    assert state.resolve_img(None, 'SWR', 'E290')['stage'] == 4
+    for scheme in set(names.LIVERY_BY_AIRLINE.values()):
+        files = list(state.PROFILE_DIR.glob(f'*_{scheme}.svg'))
+        assert files, scheme
+        for f in files:
+            svg = f.read_text(encoding='utf-8')
+            ET.fromstring(svg)
+            assert PROFILE_RE.match(f.stem) and svg.count('@@REG@@') == 1, f.name
+
+
+def test_weitere_rufzeichen():
+    from app import names, state
+    assert names.logo_code('RGA', None) == 'SAZ' and names.logo_code('WMT', None) == 'WZZ'
+    assert names.logo_code('SWR', None) == 'SWR'
+    t = state.Tracker('erstfeld', None)
+    t.combos['RGA_EC45'] = {'4b3305'}
+    t.combos['WMT_A21N'] = {'4d2000'}
+    assert {r['combo']: r['stage'] for r in t.stats()} == {'RGA_EC45': 4, 'WMT_A21N': 2}

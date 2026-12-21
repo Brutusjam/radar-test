@@ -4,6 +4,8 @@ Alle Logos stammen von Wikimedia Commons. Die Lizenz steht bei jeder Datei; «Pu
 
 Jede Datei ist ein Badge mit 64 px Höhe und weissem Grund. Breite Schriftzüge werden bis 224 px breit. Eingebettet ist das Logo als SVG oder als PNG-Vorschaubild von Commons (600 px), weil Commons die SVG-Originale für Skripte drosselt.
 
+Der Schriftzug für die Lufthansa-Livery (`tools/lufthansa-schriftzug.svg`) stammt aus [Lufthansa Logo 2018.svg](https://commons.wikimedia.org/wiki/File:Lufthansa_Logo_2018.svg), Public domain.
+
 | Datei | auch für | Quelle | Lizenz |
 |---|---|---|---|
 | AAL.svg |  | [AA Symbol.svg](https://commons.wikimedia.org/wiki/File:AA_Symbol.svg) | Public domain |

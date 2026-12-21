@@ -79,8 +79,12 @@ def resolve_img(reg: str | None, airline: str | None, typ: str | None) -> dict |
     prof = names.PROFILE_BY_TYPE.get(typ or '')
     if not prof:
         return None
-    scheme = names.SCHEME_BY_AIRLINE.get(airline or '')
     q = f'?reg={reg}' if reg else ''
+    livery = names.LIVERY_BY_AIRLINE.get(airline or '')
+    if livery and (PROFILE_DIR / f'{prof}_{livery}.svg').is_file():
+        return {'stage': 2, 'url': f'/api/v1/img/{prof}_{livery}.svg{q}',
+                'note': f'Stufe 2 · Livery ({airline}_{typ}) · Profil massstabsgetreu'}
+    scheme = names.SCHEME_BY_AIRLINE.get(airline or '')
     if scheme and (PROFILE_DIR / f'{prof}_{scheme}.svg').is_file():
         return {'stage': 4, 'url': f'/api/v1/img/{prof}_{scheme}.svg{q}',
                 'note': f'Stufe 4 · Airline-Farben ohne Logo ({airline}_{typ}) · Profil massstabsgetreu'}
@@ -385,7 +389,7 @@ class Tracker:
         out = []
         for combo, hexes in self.combos.items():
             al, typ = combo.split('_', 1)
-            img = resolve_img(None, None if al == '---' else al, typ)
+            img = resolve_img(None, None if al == '---' else names.logo_code(al, None), typ)
             out.append({'combo': combo, 'aircraft': len(hexes), 'stage': img['stage'] if img else None})
         out.sort(key=lambda r: -r['aircraft'])
         return out
