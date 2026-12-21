@@ -219,3 +219,25 @@ def test_weitere_rufzeichen():
     t.combos['RGA_EC45'] = {'4b3305'}
     t.combos['WMT_A21N'] = {'4d2000'}
     assert {r['combo']: r['stage'] for r in t.stats()} == {'RGA_EC45': 4, 'WMT_A21N': 2}
+
+
+def test_neue_profile():
+    import json
+    from app import names, state
+    from app.main import PROFILE_RE
+    meta = json.loads((state.PROFILE_DIR / 'profiles.json').read_text(encoding='utf-8'))
+    # jedes zugeordnete Profil hat eine neutrale Zeichnung und Masse
+    for icao, prof in names.PROFILE_BY_TYPE.items():
+        f = state.PROFILE_DIR / f'{prof}_NEUTRAL.svg'
+        assert f.exists() and prof in meta, icao
+    for prof in ('BCS1', 'E195', 'B737', 'B788', 'B78X', 'A332', 'PC12', 'H125'):
+        for f in state.PROFILE_DIR.glob(f'{prof}_*.svg'):
+            svg = f.read_text(encoding='utf-8')
+            ET.fromstring(svg)
+            assert PROFILE_RE.match(f.stem) and svg.count('@@REG@@') == 1, f.name
+            assert meta[prof]['name'] in svg, f.name
+    assert state.resolve_img(None, 'SWR', 'BCS1')['url'] == '/api/v1/img/BCS1_SWISS.svg'
+    assert state.resolve_img(None, 'BAW', 'B78X')['url'] == '/api/v1/img/B78X_BAW.svg'
+    assert state.resolve_img(None, 'AUA', 'E195')['url'] == '/api/v1/img/E195_SWR.svg'
+    assert state.resolve_img(None, None, 'AS50')['url'] == '/api/v1/img/H125_NEUTRAL.svg'
+    assert state.resolve_img(None, 'ALE', 'PC12')['stage'] == 5
