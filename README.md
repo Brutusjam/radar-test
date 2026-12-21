@@ -14,12 +14,13 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Datenquellen adsb.fi und adsb.lol (Reserve), adsbdb, aviationweather.gov | `app/sources.py` |
 | Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
-| 29 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
+| 30 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
 | Browser-Vorschau | `app/static/` |
 | Karte erzeugen | `tools/karte.py` |
 | Liveries auf die Profile zeichnen | `tools/liveries.py` |
 | Verwandte Typen ableiten (Rumpf verlängern oder kürzen) | `tools/varianten.py` |
 | PC-12 aus dem Modellbauplan von Pilatus (PDF, mit Werkslivery) | `tools/pc12_plan.py` |
+| PC-21 aus dem Modellbauplan von Pilatus (PDF, Seitenansicht als Rasterbild) | `tools/pc21_plan.py` |
 | H125 ohne Vorlage zeichnen | `tools/kleinflugzeuge.py` |
 | Firmware des Displays | `firmware/` |
 

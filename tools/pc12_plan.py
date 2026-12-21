@@ -240,48 +240,63 @@ PERSON = ('<g fill="#6f6c64"><circle cx="-1.6" cy="-1.593" r="0.207"></circle><p
           'h-0.04 v0.5 h-0.1 v-0.62 a0.08 0.08 0 0 1 0.08 -0.08 Z"></path></g>')
 
 
-def build(scheme, body_d, windows, lines_b64, livery):
-    pid = f'ppc12{scheme.lower()}'
-    k = min(764 / (LENGTH + 1.85), 202 / 4.26)
-    tx = 438 - (LENGTH - 1.85) / 2 * k
-    nose, tail = tx, tx + LENGTH * k
-    W, H = X1 - X0, H1
+PC12 = {'code': 'PC12', 'name': 'Pilatus PC-12', 'length': LENGTH, 'label': '14,4', 'height': 4.26,
+        'raster': (X0, X1, H1), 'gloss': (-2.95, -0.75), 'spinner': (-0.1, -2.4, 0.72, 1.2),
+        'wheels': ((2.52, 0.225), (6.03, 0.28)), 'prop': (0.56, -1.68, 1.335), 'reg': (10.85, -1.66, 0.25)}
+
+
+def profile_svg(spec, scheme, body_d, windows, lines_b64, livery, reg_fill='#6b6962'):
+    """Profil-SVG im Format der übrigen Profile: 840 x 250 px, Meter mit Boden bei y=0, Nase bei x=0."""
+    L, code = spec['length'], spec['code']
+    pid = f'p{code.lower()}{scheme.lower()}'
+    k = min(764 / (L + 1.85), 202 / spec['height'])
+    tx = 438 - (L - 1.85) / 2 * k
+    nose, tail = tx, tx + L * k
+    x0, x1, h1 = spec['raster']
+    W, H = x1 - x0, h1
+    g0, g1 = spec['gloss']
+    sx, sy, sw, sh = spec['spinner']
     defs = (f'<defs><clipPath id="{pid}c"><path d="{body_d}"></path></clipPath>'
-            f'<linearGradient id="{pid}g" gradientUnits="userSpaceOnUse" x1="0" y1="-2.95" x2="0" y2="-0.75">'
+            f'<linearGradient id="{pid}g" gradientUnits="userSpaceOnUse" x1="0" y1="{g0}" x2="0" y2="{g1}">'
             '<stop offset="0" stop-color="#000" stop-opacity="0.05"></stop><stop offset="0.14" stop-color="#fff" stop-opacity="0.55"></stop>'
             '<stop offset="0.32" stop-color="#fff" stop-opacity="0"></stop><stop offset="0.62" stop-color="#000" stop-opacity="0.04"></stop>'
             '<stop offset="1" stop-color="#000" stop-opacity="0.2"></stop></linearGradient>'
-            f'<linearGradient id="{pid}s" gradientUnits="userSpaceOnUse" x1="0" y1="-2.25" x2="0" y2="-1.35">'
+            f'<linearGradient id="{pid}s" gradientUnits="userSpaceOnUse" x1="0" y1="{sy + 0.15:g}" x2="0" y2="{sy + sh - 0.15:g}">'
             '<stop offset="0" stop-color="#f4f4f2"></stop><stop offset="0.45" stop-color="#c9c9c6"></stop>'
             '<stop offset="1" stop-color="#8e8e8a"></stop></linearGradient></defs>')
-    spinner = f'<rect x="-0.1" y="-2.4" width="0.72" height="1.2" fill="url(#{pid}s)"></rect>'
+    spinner = f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#{pid}s)"></rect>'
     wins = '<g fill="#3a4651">' + ''.join(f'<path d="{d}"></path>' for d in windows) + '</g>'
     wheels = ''.join(f'<circle cx="{x}" cy="{-r}" r="{r}" fill="#33322f"></circle>'
                      f'<circle cx="{x}" cy="{-r}" r="{r * 0.42:.3f}" fill="#9a978f"></circle>'
-                     for x, r in ((2.52, 0.225), (6.03, 0.28)))
-    prop = '<ellipse cx="0.56" cy="-1.68" rx="0.05" ry="1.335" fill="#8d8a82" fill-opacity="0.2"></ellipse>'
-    reg_fill = '#6b6962'
+                     for x, r in spec['wheels'])
+    px, py, pr = spec['prop']
+    prop = f'<ellipse cx="{px}" cy="{py}" rx="0.05" ry="{pr}" fill="#8d8a82" fill-opacity="0.2"></ellipse>'
+    rx, ry, rs = spec['reg']
     out = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="840" height="250" '
-           f'viewBox="0 0 840 250" role="img" aria-label="Massstabsgetreues Profil Pilatus PC-12">{defs}'
+           f'viewBox="0 0 840 250" role="img" aria-label="Massstabsgetreues Profil {spec['name']}">{defs}'
            f'<ellipse cx="438" cy="209" rx="{0.46 * (tail - nose):.3f}" ry="5" fill="#000" fill-opacity="0.07"></ellipse>'
            '<line x1="12" y1="208.5" x2="828" y2="208.5" stroke="#d6d3ca" stroke-width="1"></line>'
            f'<g transform="translate({tx:.3f} 208) scale({k:.3f})">{prop}'
            f'<path d="{body_d}" fill="#fbfbf8"></path>'
            f'<g clip-path="url(#{pid}c)">{livery}{spinner}'
-           f'<rect x="-0.2" y="-4.3" width="14.8" height="4.3" fill="url(#{pid}g)"></rect>{wins}</g>'
+           f'<rect x="-0.2" y="-{h1 - 0.05:g}" width="{L + 0.4:g}" height="{h1 - 0.05:g}" fill="url(#{pid}g)"></rect>{wins}</g>'
            f'{wheels}'
-           f'<image href="data:image/png;base64,{lines_b64}" x="{X0}" y="{-H}" width="{W:.2f}" height="{H}" '
+           f'<image href="data:image/png;base64,{lines_b64}" x="{x0}" y="{-H}" width="{W:.2f}" height="{H}" '
            'preserveAspectRatio="none" opacity="0.62"></image>'
            f'<path d="{body_d}" fill="none" stroke="#a8a59c" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>'
-           f'<text x="10.85" y="-1.66" font-size="0.25" font-family="Inter, sans-serif" font-weight="600" fill="{reg_fill}" '
+           f'<text x="{rx}" y="{ry}" font-size="{rs}" font-family="Inter, sans-serif" font-weight="600" fill="{reg_fill}" '
            'text-anchor="middle">@@REG@@</text>'
            f'{PERSON}</g>'
            f'<g stroke="#8b887f" stroke-width="1"><line x1="{nose:.3f}" y1="225" x2="{nose:.3f}" y2="235"></line>'
            f'<line x1="{tail:.3f}" y1="225" x2="{tail:.3f}" y2="235"></line>'
            f'<line x1="{nose:.3f}" y1="230" x2="392" y2="230"></line><line x1="484" y1="230" x2="{tail:.3f}" y2="230"></line></g>'
            '<text x="438" y="235" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="600" '
-           'fill="#55534d">Länge 14,4 m</text></svg>')
-    (PROFILES / f'PC12_{scheme}.svg').write_text(out, encoding='utf-8')
+           f'fill="#55534d">Länge {spec['label']} m</text></svg>')
+    (PROFILES / f'{code}_{scheme}.svg').write_text(out, encoding='utf-8')
+
+
+def build(scheme, body_d, windows, lines_b64, livery):
+    profile_svg(PC12, scheme, body_d, windows, lines_b64, livery)
 
 
 def pilatus_marks():
