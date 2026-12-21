@@ -241,3 +241,7 @@ def test_neue_profile():
     assert state.resolve_img(None, 'AUA', 'E195')['url'] == '/api/v1/img/E195_SWR.svg'
     assert state.resolve_img(None, None, 'AS50')['url'] == '/api/v1/img/H125_NEUTRAL.svg'
     assert state.resolve_img(None, 'ALE', 'PC12')['stage'] == 5
+    # Werkslivery nur ohne Airline und mit Schweizer Kennzeichen
+    assert state.resolve_img('HB-FXA', None, 'PC12')['url'] == '/api/v1/img/PC12_PILATUS.svg?reg=HB-FXA'
+    assert state.resolve_img('N412PC', None, 'PC12')['stage'] == 5
+    assert state.resolve_img('HB-FXA', 'ALE', 'PC12')['stage'] == 5

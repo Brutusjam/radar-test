@@ -19,7 +19,8 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Karte erzeugen | `tools/karte.py` |
 | Liveries auf die Profile zeichnen | `tools/liveries.py` |
 | Verwandte Typen ableiten (Rumpf verlängern oder kürzen) | `tools/varianten.py` |
-| PC-12 und H125 ohne Vorlage zeichnen | `tools/kleinflugzeuge.py` |
+| PC-12 aus dem Modellbauplan von Pilatus (PDF, mit Werkslivery) | `tools/pc12_plan.py` |
+| H125 ohne Vorlage zeichnen | `tools/kleinflugzeuge.py` |
 | Firmware des Displays | `firmware/` |
 
 Die Karte ist ein graues Relief mit Kantonsgrenzen, Seen, Flüssen und Strassen. `tools/karte.py` erzeugt sie aus offenen Daten des Bundes (© swisstopo, BAFU, ASTRA) und legt sie als `app/static/relief.jpg` und `app/static/map_uri.json` ab. Browser und Display bekommen dasselbe fertige Bild von `/api/v1/bitmap/map`.

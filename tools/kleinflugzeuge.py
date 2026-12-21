@@ -1,4 +1,6 @@
-"""Zeichnet Profile ohne Vorlage-Strichzeichnung: Pilatus PC-12 und Airbus H125.
+"""Zeichnet das Profil des Airbus H125 ohne Vorlage-Strichzeichnung.
+
+Die PC-12 entsteht aus dem Modellbauplan von Pilatus, siehe tools/pc12_plan.py.
 
     .venv/Scripts/python.exe tools/kleinflugzeuge.py
 
@@ -102,50 +104,6 @@ def svg(code, spec, under, inside, over):
     (PROFILES / f'{code}_NEUTRAL.svg').write_text(out, encoding='utf-8')
 
 
-# --- Pilatus PC-12 NGX: Länge 14,40 m, Höhe 4,26 m, Propeller 2,67 m --------------------
-PC12 = dict(
-    name='Pilatus PC-12', length=14.4, span=16.28, extent=(-1.85, 14.4, 4.26), gloss=(2.95, 0.75),
-    fin_x=(11.0, 13.8), eng_h=(0.85, 1.3), reg=(10.0, 2.12, 0.3),
-    body=[(0, 1.82, 'c'), (0.14, 2.03), (0.42, 2.16, 'c'), (0.52, 2.2, 'c'), (1.4, 2.33), (2.58, 2.46, 'c'),
-          (3.0, 2.69), (3.45, 2.86), (4.2, 2.94), (6.0, 2.95), (8.5, 2.88), (10.4, 2.79), (10.95, 2.84),
-          (11.6, 3.07), (12.45, 3.62), (13.12, 4.06, 'c'), (13.74, 4.06, 'c'), (13.64, 3.4), (13.47, 2.45),
-          (13.36, 1.93, 'c'), (13.05, 1.86), (12.0, 1.6), (10.5, 1.25), (9.0, 0.98), (7.8, 0.83), (6.5, 0.77),
-          (5.0, 0.79), (3.5, 0.9), (2.3, 1.07), (1.3, 1.3), (0.62, 1.47, 'c'), (0.43, 1.48, 'c'), (0.14, 1.61)],
-)
-
-
-def pc12():
-    s = PC12
-    fin = smooth([(11.15, 2.96), (11.6, 3.07), (12.45, 3.62), (13.12, 4.06, 'c'), (13.74, 4.06, 'c'), (13.64, 3.4),
-                  (13.47, 2.45), (13.36, 1.93, 'c'), (12.6, 2.25, 'c')])
-    wing = smooth([(4.9, 1.02, 'c'), (5.35, 1.3), (6.3, 1.34), (7.6, 1.08, 'c'), (6.3, 0.88), (5.3, 0.88)])
-    glass = (f'<path d="{smooth([(2.66, 2.48, "c"), (3.33, 2.82, "c"), (3.44, 2.8, "c"), (3.34, 2.48, "c")])}" fill="#2f3943"></path>'
-             f'<path d="{smooth([(3.46, 2.48, "c"), (3.58, 2.8), (3.85, 2.86), (4.1, 2.84, "c"), (4.12, 2.5, "c")])}" fill="#2f3943"></path>')
-    windows = '<g fill="#3a4651">' + ''.join(rrect(x, 2.07, 0.32, 0.4, 0.13) for x in (4.62, 5.2, 5.86, 6.92, 7.58)) + '</g>'
-    art = ' '.join([
-        smooth([(3.74, 1.12, 'c'), (3.74, 2.72, 'c'), (4.46, 2.76, 'c'), (4.46, 1.05, 'c')]),          # Tür vorne
-        smooth([(6.6, 0.98, 'c'), (6.6, 2.8, 'c'), (8.3, 2.78, 'c'), (8.3, 0.92, 'c')]),             # Frachttür
-        line((0.62, 1.47), (0.6, 2.19)), line((1.9, 1.17), (1.9, 2.4)),                              # Motorhaube
-        line((0.75, 1.42), (1.6, 1.24)),
-        line((12.9, 3.88), (12.95, 2.05)),                                                           # Seitenruder
-    ])
-    inside = (f'<path d="{fin}" fill="#dcdad3"></path><path d="{fin}" fill="url(#@@ID@@f)"></path>'
-              f'<path d="{art}" {STROKE}></path>{glass}{windows}'
-              f'<path d="{smooth([(0.85, 1.93, "c"), (1.2, 1.98), (1.25, 1.86), (0.9, 1.84, "c")])}" fill="#4a4844"></path>')
-    hstab = smooth([(12.92, 4.12, 'c'), (13.3, 4.24), (13.9, 4.26), (14.4, 4.21, 'c'), (13.9, 4.13), (13.3, 4.07)])
-    prop = ('<ellipse cx="0.33" cy="-1.82" rx="0.07" ry="1.335" fill="#8d8a82" fill-opacity="0.22"></ellipse>'
-            f'<path d="{smooth([(0.3, 1.95, "c"), (0.27, 2.6), (0.31, 3.15, "c"), (0.37, 3.15, "c"), (0.39, 2.6), (0.36, 1.95, "c")])}" fill="#4a4844"></path>'
-            f'<path d="{smooth([(0.3, 1.69, "c"), (0.27, 1.05), (0.31, 0.49, "c"), (0.37, 0.49, "c"), (0.39, 1.05), (0.36, 1.69, "c")])}" fill="#4a4844"></path>')
-    over = (f'<path d="{hstab}" fill="#fbfbf8" stroke="#a8a59c" stroke-width="1" vector-effect="non-scaling-stroke"></path>'
-            f'<path d="{wing}" fill="#ecebe5"></path><path d="{wing}" fill="url(#pc12e)" '
-            'stroke="#a8a59c" stroke-width="0.8" vector-effect="non-scaling-stroke"></path>'
-            + wheel(2.3, 0.22, line((2.22, 1.08), (2.34, 1.08), (2.36, 0.22), (2.24, 0.22)) + 'Z')
-            + wheel(5.85, 0.29, line((5.7, 0.95), (5.86, 0.95), (5.92, 0.3), (5.76, 0.3)) + 'Z')
-            + prop)
-    over = over.replace('url(#pc12e)', 'url(#ppc12neutrale)')
-    svg('PC12', s, '', inside, over)
-
-
 # --- Airbus H125 (AS350 B3e): Rumpflänge 10,93 m, Höhe 3,14 m, Rotor 10,69 m, Heckrotor 1,86 m ----
 H125 = dict(
     name='Airbus H125', length=10.93, span=10.69, extent=(-2.05, 11.18, 3.18), gloss=(2.6, 0.7),
@@ -203,14 +161,13 @@ def h125():
 
 
 def main():
-    pc12()
     h125()
     meta_path = PROFILES / 'profiles.json'
     meta = json.loads(meta_path.read_text(encoding='utf-8'))
-    for code, s in (('PC12', PC12), ('H125', H125)):
+    for code, s in (('H125', H125),):
         meta[code] = {'name': s['name'], 'length': s['length'], 'span': s['span']}
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    print('PC12, H125 gezeichnet')
+    print('H125 gezeichnet')
 
 
 if __name__ == '__main__':

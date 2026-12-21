@@ -81,6 +81,8 @@ def resolve_img(reg: str | None, airline: str | None, typ: str | None) -> dict |
         return None
     q = f'?reg={reg}' if reg else ''
     livery = names.LIVERY_BY_AIRLINE.get(airline or '')
+    if not airline and reg and reg.upper().startswith('HB-'):
+        livery = names.HOME_LIVERY.get(prof, livery)
     if livery and (PROFILE_DIR / f'{prof}_{livery}.svg').is_file():
         return {'stage': 2, 'url': f'/api/v1/img/{prof}_{livery}.svg{q}',
                 'note': f'Stufe 2 · Livery ({airline}_{typ}) · Profil massstabsgetreu'}
