@@ -1,15 +1,16 @@
 """Zeichnet die Airline-Bemalungen auf die neutralen Profile.
 
     python tools/liveries.py            alle
-    python tools/liveries.py WZZ BAW    nur diese
+    python tools/liveries.py WZZ SWISS  nur diese
 
 Grundlage ist app/profiles/<TYP>_NEUTRAL.svg, Ergebnis app/profiles/<TYP>_<AIRLINE>.svg.
-Schriftzüge kommen aus app/logos, der Rest ist von Hand nach Fotos nachgezeichnet: erkennbar, nicht fotogenau.
+Schriftzüge kommen aus app/logos und tools/lufthansa-schriftzug.svg, der Rest ist von Hand nach Fotos nachgezeichnet: erkennbar, nicht fotogenau.
 Koordinaten: s = Anteil der Rumpflänge ab Nase, r = 0 Rumpfoberkante bis 1 Unterkante,
 u/v am Leitwerk = Vorder- bis Hinterkante und Wurzel bis Spitze.
 """
 import base64
 import io
+import math
 import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -30,6 +31,9 @@ FLEET = {
     'BAW': ('A319', 'A320', 'A320N', 'A321', 'A21N', 'A35K', 'B789', 'B77W', 'E190'),
     'AFR': ('A319', 'A320', 'A321', 'A223', 'A359', 'B789', 'B77W', 'E190'),
     'WZZ': ('A320', 'A320N', 'A321', 'A21N'),
+    'SWISS': ('A223', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B77W'),
+    'EASYJET': ('A319', 'A320', 'A320N', 'A21N'),
+    'LUFTHANSA': ('A319', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B789'),
 }
 
 BELLY = 1.05    # bis hier reicht Bauchfarbe: knapp unter den Rumpf, aber nicht über das Fahrwerk
@@ -128,6 +132,14 @@ def eurowings() -> tuple:
 def wizz() -> tuple:
     img = Image.open(io.BytesIO(_embedded('WZZ'))).convert('RGBA')
     return trace(img.getchannel('A')), img.size
+
+
+@lru_cache
+def silhouette(code: str, left: float = 0.0) -> str:
+    """Umriss eines einfarbigen Logos, wahlweise erst ab einem Anteil der Breite."""
+    mask = Image.open(io.BytesIO(_embedded(code))).convert('RGBA').getchannel('A')
+    mask.paste(0, (0, 0, round(mask.width * left), mask.height))
+    return trace(mask)
 
 
 def vector_paths(code: str) -> list:
@@ -399,7 +411,63 @@ def wizz_air(p: Profile) -> dict:
     }
 
 
-DRAW = {'RYR': ryanair, 'EWG': eurowings_livery, 'BAW': british_airways, 'AFR': air_france, 'WZZ': wizz_air}
+def swiss(p: Profile) -> dict:
+    red = '#e2001a'
+    word = silhouette('SWR', 0.33)           # links davon steht im Logo das Leitwerk
+    lo, hi = 0.10, 0.84
+    x, y = p.at_fin(0.51, (lo + hi) / 2)
+    a = abs(p.tip - p.root) * (hi - lo) * 0.27    # halbe Kreuzbreite, Balken im Verhältnis 7:6 wie im Wappen
+    b = a * 0.3
+    cross = (f'M{x - b:.3f} {y - a:.3f}H{x + b:.3f}V{y - b:.3f}H{x + a:.3f}V{y + b:.3f}H{x + b:.3f}V{y + a:.3f}'
+             f'H{x - b:.3f}V{y + b:.3f}H{x - a:.3f}V{y - b:.3f}H{x - b:.3f}Z')
+    return {
+        'fin_base': '#ffffff', 'engine': '#ffffff', 'reg': '#3b3b3b', 'reg_at': (0.71, p.win_bot + 0.16),
+        'body': '', 'titles': p.place(f'<path d="{word}" fill="{red}" fill-rule="evenodd"/>', ink_box([word]), p.win_s, 0.12, 0.50),
+        'fin': p.shape([(-1.5, lo), (1.5, lo), (1.5, hi), (-1.5, hi)], red, 'fin') + f'<path d="{cross}" fill="#ffffff"/>',
+    }
+
+
+def easyjet(p: Profile) -> dict:
+    orange = '#ff6600'
+    d = silhouette('EZY')
+    box = ink_box([d])
+    word = f'<path d="{d}" fill="#ffffff" fill-rule="evenodd"/>'
+    low = p.win_bot + 0.05
+    # Schriftzug am Leitwerk: läuft parallel zur Vorderkante nach oben
+    (x1, y1), (x2, y2) = p.at_fin(0, 0.0), p.at_fin(0, 1.0)
+    run = math.hypot(x2 - x1, y2 - y1)
+    k = run * 0.78 / (box[2] - box[0])
+    x, y = p.at_fin(0.45, 0.48)
+    turn = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    return {
+        'fin_base': orange, 'engine': orange, 'reg': '#3b3b3b', 'reg_at': (0.70, p.win_top - 0.05),
+        # Band vom Cockpit über das Dach, unter dem Flügel durch bis zur Spitze am Bauch; dazu das ganze Heck
+        'body': p.shape([(0.035, 0.30), (0.05, low, 0.08, low, 0.10, low), (0.20, low), (0.34, low + 0.03, 0.46, 0.66, 0.70, 0.95),
+                         (0.60, 0.62, 0.48, 0.12, 0.28, -0.08), (0.035, -0.08)], orange)
+        + p.shape([(0.725, BELLY), (0.76, 0.80, 0.79, 0.35, 0.82, -0.08), (0.935, -0.08), (0.935, BELLY)], orange),
+        'titles': p.place(word, box, p.win_s, 0.05, p.win_top - 0.02),
+        'fin': f'<g transform="translate({x:.3f} {y:.3f}) rotate({turn:.2f}) scale({k:.5f}) '
+               f'translate({-(box[0] + box[2]) / 2:.2f} {-(box[1] + box[3]) / 2:.2f})">{word}</g>',
+    }
+
+
+def lufthansa(p: Profile) -> dict:
+    navy = '#0a1d3d'
+    svg = (Path(__file__).parent / 'lufthansa-schriftzug.svg').read_text(encoding='utf-8')
+    word = re.search(r' d="([^"]+)"', svg)[1]
+    crane = silhouette('DLH')                # Feld 930 x 930
+    x, y = p.at_fin(0.50, 0.40)
+    k = abs(p.tip - p.root) * 0.50 / 930
+    return {
+        'fin_base': navy, 'engine': '#ffffff', 'reg': '#3b3b3b', 'reg_at': (0.68, p.win_bot + 0.14),
+        'body': p.shape([(0.71, BELLY), (0.755, 0.62, 0.785, 0.25, 0.815, -0.08), (0.935, -0.08), (0.935, BELLY)], navy),
+        'titles': p.place(f'<path d="{word}" fill="{navy}"/>', ink_box([word]), p.win_s, 0.045, p.win_top - 0.045),
+        'fin': f'<g transform="translate({x - 465 * k:.3f} {y - 465 * k:.3f}) scale({k:.6f})">'
+               f'<path d="{crane}" fill="#ffffff" fill-rule="evenodd"/></g>',
+    }
+
+
+DRAW = {'SWISS': swiss, 'EASYJET': easyjet, 'LUFTHANSA': lufthansa, 'RYR': ryanair, 'EWG': eurowings_livery, 'BAW': british_airways, 'AFR': air_france, 'WZZ': wizz_air}
 
 
 def draw(code: str) -> str:

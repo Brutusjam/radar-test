@@ -127,16 +127,18 @@ FAMILY = {
     'E170': 'E1F', 'E75L': 'E1F', 'E190': 'E1F', 'E195': 'E1F', 'E290': 'E2F', 'E295': 'E2F',
 }
 
-# Airline-ICAO -> Farbschema der Profile. Fehlt das Profil für einen Typ, gilt das neutrale.
+# Einfache Farben ohne Schriftzug (Stufe 4): Airline-ICAO -> Farbschema der Profile. Fehlt das Profil, gilt das neutrale.
 SCHEME_BY_AIRLINE = {
     'SWR': 'SWR', 'AUA': 'SWR',
     'EZY': 'EZY', 'EJU': 'EZY', 'EZS': 'EZY',
     'DLH': 'DLH', 'CLH': 'DLH',
     'SAZ': 'REGA',  # nur für die H145 gezeichnet
+}
+# Ganze Bemalung mit Schriftzug und Heckmotiv (Stufe 2, tools/liveries.py). Fehlt sie für einen Typ, gelten die einfachen Farben.
+LIVERY_BY_AIRLINE = {
+    'SWR': 'SWISS', 'EZY': 'EASYJET', 'EJU': 'EASYJET', 'EZS': 'EASYJET', 'DLH': 'LUFTHANSA', 'CLH': 'LUFTHANSA',
     'RYR': 'RYR', 'EWG': 'EWG', 'BAW': 'BAW', 'AFR': 'AFR', 'WZZ': 'WZZ',
 }
-# Ganze Bemalung mit Schriftzug und Heckmotiv (tools/liveries.py): zählt als Stufe 2, die übrigen Schemen als Stufe 4
-LIVERY_SCHEMES = {'RYR', 'EWG', 'BAW', 'AFR', 'WZZ'}
 # Weitere Rufzeichen derselben Airline: gleiches Logo, gleiche Bemalung
 AIRLINE_ALIAS = {
     'RGA': 'SAZ',                               # Rega

@@ -46,7 +46,7 @@ def test_city_names():
 
 
 def test_resolve_img_stages():
-    assert state.resolve_img('HB-JCA', 'SWR', 'BCS3')['stage'] == 4
+    assert state.resolve_img('HB-JCA', 'SWR', 'BCS3')['stage'] == 2
     assert state.resolve_img(None, 'KLM', 'B738')['stage'] == 5
     assert state.resolve_img(None, 'SWR', 'C172') is None
 
@@ -132,7 +132,7 @@ def test_live_source_parsing():
     n = s['nearest']
     assert n['cs'] == 'SWR1730' and n['flight'] == 'LX1730' and n['kind'] == 'route'
     assert n['from'] == {'iata': 'ZRH', 'city': 'Zürich'} and n['to'] == {'iata': 'FCO', 'city': 'Rom'}
-    assert n['type'] == 'Airbus A220-300' and n['img']['stage'] == 4 and n['trend'] == 'steigt'
+    assert n['type'] == 'Airbus A220-300' and n['img']['stage'] == 2 and n['trend'] == 'steigt'
     assert n['airline_short'] == 'Swiss' and n['logo'] == '/api/v1/logo/SWR.svg'
     assert n['alt_m'] == round((24300 * 0.3048 - 49) / 10) * 10
     heli = [c for c in s['contacts'] if c['id'] == '4b0000'][0]
@@ -196,8 +196,13 @@ def test_gezeichnete_liveries():
     assert img['stage'] == 2 and img['url'] == '/api/v1/img/B738_RYR.svg?reg=EI-DYZ'
     # Ryanairs A320 gehören Lauda: keine Ryanair-Bemalung
     assert state.resolve_img(None, 'RYR', 'A320')['stage'] == 5
-    assert state.resolve_img(None, 'SWR', 'A320')['stage'] == 4
-    for scheme in names.LIVERY_SCHEMES:
+    assert state.resolve_img(None, 'EJU', 'A320')['url'] == '/api/v1/img/A320_EASYJET.svg'
+    # Austrian teilt nur die einfachen Farben mit Swiss, nicht den Schriftzug
+    assert state.resolve_img(None, 'SWR', 'A320')['url'] == '/api/v1/img/A320_SWISS.svg'
+    assert state.resolve_img(None, 'AUA', 'A320')['url'] == '/api/v1/img/A320_SWR.svg'
+    # Typ ohne gezeichnete Livery: einfache Farben
+    assert state.resolve_img(None, 'SWR', 'E290')['stage'] == 4
+    for scheme in set(names.LIVERY_BY_AIRLINE.values()):
         files = list(state.PROFILE_DIR.glob(f'*_{scheme}.svg'))
         assert files, scheme
         for f in files:
