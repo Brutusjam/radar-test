@@ -5,3 +5,4 @@ sdkconfig
 sdkconfig.old
 device.bin
 __pycache__/
+dist-original/

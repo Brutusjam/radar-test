@@ -1,4 +1,4 @@
-// Anschlüsse und Startreihenfolge nach Erfahrungsberichten zum JC1060P470C (siehe README.md), auf dem eigenen Gerät noch zu prüfen.
+// Anschlüsse und Startreihenfolge für das JC1060P470C (siehe README.md), geprüft auf einem Board mit ESP32-P4 v3.2 und Bildschirm V2.
 #include "board.h"
 
 #include "driver/gpio.h"
@@ -113,7 +113,8 @@ static lv_display_t *display_init(void)
     wait_ms(120);
 
     esp_lcd_dsi_bus_handle_t bus;
-    esp_lcd_dsi_bus_config_t bc = {.bus_id = 0, .num_data_lanes = 2, .phy_clk_src = MIPI_DSI_PHY_CLK_SRC_DEFAULT, .lane_bit_rate_mbps = 750};
+    // ohne Taktquelle: ESP-IDF wählt sie passend, der Chip ab Revision 3.0 braucht eine andere als der ältere
+    esp_lcd_dsi_bus_config_t bc = {.bus_id = 0, .num_data_lanes = 2, .lane_bit_rate_mbps = 750};
     ESP_ERROR_CHECK(esp_lcd_new_dsi_bus(&bc, &bus));
     esp_lcd_panel_io_handle_t io;
     esp_lcd_dbi_io_config_t ic = {.virtual_channel = 0, .lcd_cmd_bits = 8, .lcd_param_bits = 8};

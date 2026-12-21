@@ -17,7 +17,10 @@ menu "Flugradar"
             Meist 0, bei einzelnen älteren Boards 27 oder 5.
     config FR_LCD_CLK_MHZ
         int "Pixeltakt in MHz"
-        default 48
+        default 52
+        help
+            52 wie in der Firmware des Herstellers, das ergibt 61 Bilder pro Sekunde. Mit 48 sind es 56,
+            dabei flackert das Bild am Rand.
     config FR_ROTATE_180
         bool "Bild um 180 Grad drehen"
         default y

@@ -26,12 +26,13 @@ Braucht nur Docker. ESP-IDF 5.5.7 kommt als Image von Espressif.
 ```bash
 firmware/build.sh          # Ergebnis in firmware/dist/
 firmware/build.sh V1       # für die ältere Ausführung des Bildschirms
+firmware/build.sh rev1     # für den älteren Chip, ESP32-P4 vor Revision 3.0
 ```
 
 ## Erstes Aufspielen
 
 1. Auf dem PC einmalig: `pip install esptool esp-idf-nvs-partition-gen`
-2. Board per USB-C an den PC. Den Anschluss zeigt der Geräte-Manager unter «Anschlüsse (COM & LPT)», zum Beispiel `COM7`. Es ist der Eintrag, der beim Einstecken neu erscheint; «Bluetooth»-Einträge gehören nicht dazu.
+2. Board per USB-C an den PC. Den Anschluss zeigt der Geräte-Manager unter «Anschlüsse (COM & LPT)», zum Beispiel `COM7`. Es ist der Eintrag, der beim Einstecken neu erscheint; «Bluetooth»-Einträge gehören nicht dazu. Erscheint keiner, das Kabel in die Buchse «USB HIGH SPEED» stecken, nicht in «USB UART».
 3. Firmware aufspielen:
    ```bash
    python firmware/tools/flash.py COM7
@@ -47,14 +48,15 @@ Eine neue Firmware spielt man später mit demselben Befehl wie in Schritt 3 auf.
 
 ## Wenn das Bild nicht stimmt
 
-Die Angaben zum Board stammen aus Erfahrungsberichten anderer Besitzer, weil der Hersteller kaum Unterlagen liefert. Bei Abweichungen zuerst diese Einstellungen in `main/Kconfig.projbuild` bzw. per `build.sh` ändern:
+Die Angaben zum Board stammen aus Erfahrungsberichten anderer Besitzer, weil der Hersteller kaum Unterlagen liefert, und laufen so auf einem Board mit ESP32-P4 v3.2 und Bildschirm V2. Bei Abweichungen zuerst diese Einstellungen in `main/Kconfig.projbuild` bzw. per `build.sh` ändern:
 
 | Beobachtung | Änderung |
 |---|---|
 | Streifen oder eine einfarbige Fläche | andere Ausführung: `build.sh V1` |
+| `flash.py` bricht ab mit «requires chip revision» | älterer Chip: `build.sh rev1` |
 | Bildschirm bleibt schwarz | `FR_LCD_RST` auf 27 oder 5 |
 | Bild steht auf dem Kopf | `FR_ROTATE_180` umschalten |
-| Farben vertauscht oder blasse Bänder | `FR_LCD_CLK_MHZ` (48 ist der Wert, der bei anderen funktioniert) |
+| Farben vertauscht oder blasse Bänder | `FR_LCD_CLK_MHZ` (52 wie beim Hersteller; mit 48 flackert das Bild am Rand) |
 
 Die serielle Ausgabe zeigt, was beim Start passiert: `python -m esptool` ist dafür nicht nötig, ein beliebiges Terminal mit 115200 Baud auf dem COM-Anschluss genügt.
 
