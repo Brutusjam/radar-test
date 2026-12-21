@@ -252,3 +252,46 @@ def test_map_relief(app_main):
         outside = sum(img.getpixel((x, y)) for x in range(820, 900, 4) for y in range(240, 300, 4))
         assert inside > outside * 1.3
         assert len(set(img.crop((700, 380, 800, 440)).getdata())) > 20     # Relief statt Fläche
+
+
+def test_positions_fall_back_and_respect_rate_limit(monkeypatch):
+    """adsb.fi zuerst; meldet eine Quelle 429, bleibt sie bis zum Ende der Sperre in Ruhe."""
+    import httpx
+    from app import sources
+    calls = []
+    fi_status = {'code': 429}
+
+    def handler(req):
+        host = req.url.host
+        calls.append(host)
+        if host == 'opendata.adsb.fi':
+            if fi_status['code'] == 429:
+                return httpx.Response(429, headers={'x-ratelimit-reset': '120'})
+            return httpx.Response(200, json={'now': 1_800_000_000.5, 'aircraft': [{'hex': 'f1'}]})
+        if fi_status.get('lol') == 429:
+            return httpx.Response(429, headers={'x-ratelimit-reset': '3600'})
+        return httpx.Response(200, json={'now': 1_800_000_000_500, 'ac': [{'hex': 'l1'}]})
+
+    async def go():
+        src = sources.LiveSource()
+        src.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        out = [await src.positions(46.8, 8.65, 40)]
+        out.append(await src.positions(46.8, 8.65, 40))          # adsb.fi gesperrt: gar nicht erst fragen
+        fi_status['lol'] = 429
+        with pytest.raises(RuntimeError) as e:
+            await src.positions(46.8, 8.65, 40)
+        out.append(str(e.value))
+        n = len(calls)
+        with pytest.raises(RuntimeError):
+            await src.positions(46.8, 8.65, 40)                  # beide gesperrt: kein einziger Abruf
+        out.append(len(calls) - n)
+        src.blocked.clear()
+        fi_status['code'] = 200
+        out.append(await src.positions(46.8, 8.65, 40))
+        await src.http.aclose()
+        return out
+    first, second, msg, extra, fi = asyncio.run(go())
+    assert first == ([{'hex': 'l1'}], 1_800_000_000.5) and second == first
+    assert calls[:4] == ['opendata.adsb.fi', 'api.adsb.lol', 'api.adsb.lol', 'api.adsb.lol']
+    assert 'adsb.fi gesperrt bis' in msg and 'adsb.lol: 429' in msg and extra == 0
+    assert fi == ([{'hex': 'f1'}], 1_800_000_000.5)

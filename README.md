@@ -11,7 +11,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Pixelbilder für das Display (Karte, Profile, Logos) | `app/render.py` |
 | SQLite-Speicher, Geräteschlüssel | `app/store.py`, `app/devices.py` |
 | Firmware für die Displays anbieten | `app/firmware.py` |
-| Datenquellen adsb.lol, adsbdb, aviationweather.gov | `app/sources.py` |
+| Datenquellen adsb.fi und adsb.lol (Reserve), adsbdb, aviationweather.gov | `app/sources.py` |
 | Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
 | 20 massstabsgetreue Profile, je neutral und in drei Musterfarben | `app/profiles/` |
@@ -47,7 +47,7 @@ DATA_SOURCE=demo uvicorn app.main:app --reload --port 8080
 pytest -q
 ```
 
-Umgebungsvariablen: `DATA_SOURCE` (`live` oder `demo`, Standard `live`), `ACCESS_KEY` (leer = offen), `POLL_S` (Abstand der Abrufe bei adsb.lol, Standard 10 s), `DATA_DIR` (Ordner für SQLite-Datenbank und Firmware-Datei; leer = nur im Arbeitsspeicher), `ALWAYS_POLL=1` (auch ohne Anfragen Daten holen, für die Statistik), `FONT_DIR` (Ordner mit der Schrift Inter; leer = Schriften des Systems).
+Umgebungsvariablen: `DATA_SOURCE` (`live` oder `demo`, Standard `live`), `ACCESS_KEY` (leer = offen), `POLL_S` (Abstand der Abrufe der Positionen, Standard 10 s), `DATA_DIR` (Ordner für SQLite-Datenbank und Firmware-Datei; leer = nur im Arbeitsspeicher), `ALWAYS_POLL=1` (auch ohne Anfragen Daten holen, für die Statistik), `FONT_DIR` (Ordner mit der Schrift Inter; leer = Schriften des Systems).
 
 ## Zugang
 
