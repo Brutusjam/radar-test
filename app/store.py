@@ -1,6 +1,6 @@
-"""Dauerhafter Speicher (SQLite): Routen und Flugzeuge, Statistik, Geräteschlüssel, Lebenszeichen.
+"""Dauerhafter Speicher (SQLite): Routen und Flugzeuge, Statistik, Geräteschlüssel, Lebenszeichen, Firmware-Angebot.
 
-Liegt in DATA_DIR/flugradar.sqlite3. Ohne DATA_DIR nur im Arbeitsspeicher, dann ist nach einem Neustart alles weg.
+Liegt in DATA_DIR/flugradar.sqlite3, die Firmware-Datei daneben in DATA_DIR/firmware/. Ohne DATA_DIR nur im Arbeitsspeicher, dann ist nach einem Neustart alles weg.
 """
 import hashlib
 import json
@@ -17,6 +17,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS cache (kind TEXT, key TEXT, expires REAL, value TEXT, PRIMARY KEY (kind, key));
 CREATE TABLE IF NOT EXISTS combos (site TEXT, combo TEXT, hex TEXT, first_seen REAL, PRIMARY KEY (site, combo, hex));
 CREATE TABLE IF NOT EXISTS devices (name TEXT PRIMARY KEY, key_hash TEXT UNIQUE, created REAL, last_seen REAL, last_body TEXT);
+CREATE TABLE IF NOT EXISTS firmware (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT, size INTEGER, sha256 TEXT, created REAL);
 """
 
 
@@ -94,3 +95,46 @@ class Store:
     def devices(self) -> list[dict]:
         return [{'name': n, 'created': c, 'last_seen': s, 'last_body': json.loads(b) if b else None}
                 for n, c, s, b in self._q('SELECT name, created, last_seen, last_body FROM devices ORDER BY name')]
+
+    # ---------- Firmware für die Displays ----------
+    def _firmware_file(self, sha256: str) -> Path:
+        return Path(self.path).parent / 'firmware' / f'{sha256}.bin'
+
+    def firmware_set(self, version: str, data: bytes) -> dict:
+        """Bietet diese Firmware an. Erst liegt die Datei vollständig da, dann wechselt das Angebot."""
+        if self.path == ':memory:':
+            raise ValueError('Ohne DATA_DIR lässt sich keine Firmware ablegen')
+        sha = hashlib.sha256(data).hexdigest()
+        f = self._firmware_file(sha)
+        f.parent.mkdir(exist_ok=True)
+        tmp = f.with_suffix('.tmp')
+        tmp.write_bytes(data)
+        os.replace(tmp, f)
+        self._q('INSERT OR REPLACE INTO firmware VALUES (1,?,?,?,?)', version, len(data), sha, time.time())
+        self._firmware_tidy(f)
+        return self.firmware()
+
+    def firmware_remove(self) -> bool:
+        gone = bool(self._q('DELETE FROM firmware RETURNING id'))
+        if self.path != ':memory:':
+            self._firmware_tidy(None)
+        return gone
+
+    def _firmware_tidy(self, keep: Path | None):
+        for f in self._firmware_file('x').parent.glob('*'):
+            if f != keep:
+                try:
+                    f.unlink()
+                except OSError:      # wird gerade ausgeliefert (nur unter Windows ein Hindernis)
+                    pass
+
+    def firmware(self) -> dict | None:
+        """Das aktuelle Angebot, None ohne Angebot oder wenn die Datei fehlt."""
+        r = self._q('SELECT version, size, sha256, created FROM firmware')
+        if not r:
+            return None
+        v, size, sha, created = r[0]
+        f = self._firmware_file(sha)
+        if not f.is_file() or f.stat().st_size != size:
+            return None
+        return {'version': v, 'size': size, 'sha256': sha, 'created': created, 'file': f}

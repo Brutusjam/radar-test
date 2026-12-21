@@ -24,6 +24,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "nvs.h"
+#include "ota.h"
 #include "ui.h"
 
 static const char *TAG = "net";
@@ -34,6 +35,8 @@ static const char *TAG = "net";
 #define MAX_IMAGE (1024 * 600 * 2 + 64)
 #define REFRESH_S (6 * 3600)           // Konfiguration und Karte auf Änderungen prüfen
 #define RETRY_PIC_S 60
+#define UPDATE_S 3600                  // nach einer neuen Firmware fragen
+#define RETRY_UPDATE_S 600             // nach einem Fehler, dann jedes Mal doppelt so lang bis UPDATE_S
 
 typedef struct { enum { CMD_SCAN, CMD_CONNECT } what; char ssid[33], pass[65]; } cmd_t;
 
@@ -41,12 +44,14 @@ static EventGroupHandle_t ev;
 static QueueHandle_t cmds;
 static volatile int64_t t_alive, t_ok;
 static volatile int lost_reason;
+static volatile bool on_trial;         // neue Firmware, noch ohne Antwort des Servers
 static char base_url[128], device_key[128], wifi_ssid[33], wifi_pass[65];
 static esp_http_client_handle_t http;
 
 static int64_t now_s(void) { return esp_timer_get_time() / 1000000; }
 int64_t net_alive_s(void) { return t_alive; }
 int64_t net_ok_s(void) { return t_ok; }
+bool net_on_trial(void) { return on_trial; }
 
 static void message(const char *s)
 {
@@ -349,13 +354,23 @@ static void heartbeat(void)
 {
     wifi_ap_record_t ap = {0};
     esp_wifi_sta_get_ap_info(&ap);
-    char s[256];
-    snprintf(s, sizeof s, "{\"fw\":\"%s\",\"uptime_s\":%lld,\"rssi\":%d,\"heap\":%u,\"heap_min\":%u,\"psram\":%u,\"reset\":%d}",
-             esp_app_get_description()->version, (long long)now_s(), ap.rssi, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+    char s[320];
+    snprintf(s, sizeof s, "{\"fw\":\"%s\",\"fw_failed\":\"%s\",\"uptime_s\":%lld,\"rssi\":%d,\"heap\":%u,\"heap_min\":%u,\"psram\":%u,\"reset\":%d}",
+             esp_app_get_description()->version, ota_rolled_back(), (long long)now_s(), ap.rssi,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
              (int)esp_reset_reason());
     body_t b;
     if (request("/api/v1/heartbeat", s, NULL, &b, 4096) == 200) free(b.data);
+}
+
+static ota_t check_update(void)
+{
+    body_t b;
+    if (request("/api/v1/firmware", NULL, NULL, &b, 4096) != 200) return OTA_FAILED;
+    ota_t r = b.data ? ota_offer((char *)b.data, base_url, device_key) : OTA_FAILED;
+    free(b.data);
+    return r;
 }
 
 // ---------- Ablauf ----------
@@ -385,7 +400,8 @@ static void task(void *arg)
     static int64_t retry[UI_PIC_COUNT];
     fr_state_t *st = heap_caps_calloc(1, sizeof *st, MALLOC_CAP_SPIRAM);
     char map_url[128] = "";
-    int64_t next_join = 0, next_refresh = 0, next_state = 0, next_beat = 0, next_map = 0;
+    int64_t next_join = 0, next_refresh = 0, next_state = 0, next_beat = 0, next_map = 0, next_update = 0;
+    int update_wait = RETRY_UPDATE_S;
     int backoff = 2, fails = 0;
     bool sntp = false, confirmed = false, have_dev = load_device();
     ESP_ERROR_CHECK(st ? ESP_OK : ESP_ERR_NO_MEM);
@@ -439,12 +455,30 @@ static void task(void *arg)
             continue;
         }
 
+        // Neue Firmware. Der Download läuft in Schritten neben der Anzeige her, auch wenn er lange dauert
+        if (confirmed && (ota_active() || now_s() >= next_update)) {
+            ota_t r = ota_active() ? ota_step() : check_update();
+            t_alive = now_s();
+            if (r == OTA_RUNNING) t_ok = now_s();          // auch das sind Daten vom Server
+            if (r == OTA_READY) {
+                ESP_LOGI(TAG, "Neustart mit der neuen Firmware");
+                esp_restart();
+            } else if (r == OTA_NONE) {
+                next_update = now_s() + UPDATE_S;
+                update_wait = RETRY_UPDATE_S;
+            } else if (r == OTA_FAILED) {
+                next_update = now_s() + update_wait;
+                update_wait = update_wait * 2 < UPDATE_S ? update_wait * 2 : UPDATE_S;
+            }
+        }
+
         if (now_s() >= next_state) {
             int s = get_state(st);
             if (s == 200) {
                 t_ok = now_s();
                 fails = 0;
                 if (!confirmed) confirmed = esp_ota_mark_app_valid_cancel_rollback() == ESP_OK;
+                if (confirmed) on_trial = false;
             } else {
                 fails = fails < 6 ? fails + 1 : 6;
                 message(s == 401 ? "Der Server nimmt den Geräteschlüssel nicht an" : "Server nicht erreichbar, versuche es erneut");
@@ -472,5 +506,7 @@ void net_start(void)
     ev = xEventGroupCreate();
     cmds = xQueueCreate(4, sizeof(cmd_t));
     t_alive = t_ok = now_s();
+    esp_ota_img_states_t s;
+    on_trial = esp_ota_get_state_partition(esp_ota_get_running_partition(), &s) == ESP_OK && s == ESP_OTA_IMG_PENDING_VERIFY;
     ESP_ERROR_CHECK(xTaskCreate(task, "net", 12288, NULL, 4, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }

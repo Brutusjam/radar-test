@@ -68,6 +68,7 @@ Ein Geräteschlüssel gilt nur für `/api/` und nur im Header `Authorization: Be
 ## 5. Betrieb
 
 - **Aktualisieren:** `git pull && docker compose up -d --build` (der Tunnel ist nach `flugradar-token` automatisch dabei)
+- **Firmware der Displays erneuern:** [Update über das Internet](../firmware/README.md#update-über-das-internet)
 - **Protokoll:** `docker compose logs -f app`
 - **Displays überwachen:** `GET /api/v1/devices` mit dem `ACCESS_KEY` zeigt pro Gerät, vor wie vielen Sekunden es sich gemeldet hat (`age_s`).
 - **Sichern:** Das Proxmox-Backup des LXC genügt, es enthält Datenbank und `.env`. Prüfen, ob der Container im Backup-Job ausgewählt ist.
@@ -79,6 +80,7 @@ Ein Geräteschlüssel gilt nur für `/api/` und nur im Header `Authorization: Be
 3. Alle `poll_s` Sekunden `GET /api/v1/state`. Positionen dazwischen mit `trk` und `gs_kmh` weiterrechnen.
 4. Ändert sich `nearest.img_bin` oder `nearest.logo_bin`, das Bild laden. Mit `If-None-Match` antwortet der Server 304, wenn es unverändert ist.
 5. Jede Minute `POST /api/v1/heartbeat`, zum Beispiel `{"fw": "0.1", "rssi": -61, "uptime_s": 3600}` (höchstens 4 KB).
+6. Jede Stunde `GET /api/v1/firmware`. Weicht `version` von der eigenen ab, die Datei von `url` laden und mit `size` und `sha256` prüfen. Beide Adressen verlangen einen Geräteschlüssel.
 
 Die `.bin`-Bilder sind LVGL-9-Bilder: 12 Byte `lv_image_header_t`, danach RGB565 little-endian. Dieselbe Adresse mit `.png` zeigt das Bild im Browser.
 
