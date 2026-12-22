@@ -29,8 +29,9 @@ void ui_set_config(const fr_config_t *c);
 void ui_set_state(const fr_state_t *s);                  // wird kopiert
 void ui_set_message(const char *msg);                    // Hinweis, solange noch keine Daten da sind
 // Bild vom Server (12 Byte LVGL-Kopf, dann RGB565). Der Speicher geht an die Anzeige über.
-// url ist die Adresse, zu der das Bild gehört; passt es nicht mehr zum nächsten Flugzeug, wird es nicht gezeigt.
+// url ist die Adresse, zu der das Bild gehört; passt es nicht mehr zum gezeigten Flugzeug, wird es nicht gezeigt.
 bool ui_set_picture(ui_pic_t which, uint8_t *data, size_t len, const char *url);
+void ui_selection(char out[12]);                         // Kennung des angetippten Flugzeugs, leer ohne Auswahl
 int ui_brightness(void);                                 // gewünschte Helligkeit in Prozent
 
 // WLAN-Einrichtung
@@ -40,5 +41,7 @@ void ui_setup_networks(const ui_net_t *nets, int n);
 void ui_setup_result(bool ok, const char *msg);
 
 // nur für Tests
-void ui_test_tap(void);
+void ui_test_tap(void);                                  // neben alle Flugzeuge
+void ui_test_tap_at(int x, int y);
+bool ui_test_detail(void);                               // Detailansicht offen
 void ui_test_select(int i);

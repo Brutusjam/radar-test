@@ -1,5 +1,6 @@
 #include "net.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -335,14 +336,31 @@ static bool get_picture(ui_pic_t which, const char *url, char *etag, size_t n)
     return ok;
 }
 
-static int get_state(fr_state_t *st)
+// Angetipptes Flugzeug; leer ohne Auswahl oder wenn die Kennung nicht in eine Adresse passt
+static void selection(char out[12])
+{
+    out[0] = 0;
+    if (!board_lock()) return;
+    ui_selection(out);
+    board_unlock();
+    for (const char *p = out; *p; p++)
+        if (!isalnum((unsigned char)*p) && *p != '~') {
+            out[0] = 0;
+            return;
+        }
+}
+
+static int get_state(fr_state_t *st, const char *sel)
 {
     body_t b;
-    int s = request("/api/v1/state", NULL, NULL, &b, MAX_JSON);
+    char path[48];
+    snprintf(path, sizeof path, "/api/v1/state%s%s", sel[0] ? "?sel=" : "", sel);
+    int s = request(path, NULL, NULL, &b, MAX_JSON);
     if (s != 200) return s;
     bool ok = b.data && fr_state_parse((char *)b.data, b.len, st);
     free(b.data);
     if (!ok) return -1;
+    snprintf(st->asked, sizeof st->asked, "%s", sel);
     if (board_lock()) {
         ui_set_state(st);
         board_unlock();
@@ -399,7 +417,7 @@ static void task(void *arg)
     static char have[UI_PIC_COUNT][160], failed[UI_PIC_COUNT][160], map_etag[48];
     static int64_t retry[UI_PIC_COUNT];
     fr_state_t *st = heap_caps_calloc(1, sizeof *st, MALLOC_CAP_SPIRAM);
-    char map_url[128] = "";
+    char map_url[128] = "", sel[12], asked[12] = "";
     int64_t next_join = 0, next_refresh = 0, next_state = 0, next_beat = 0, next_map = 0, next_update = 0;
     int update_wait = RETRY_UPDATE_S;
     int backoff = 2, fails = 0;
@@ -472,8 +490,10 @@ static void task(void *arg)
             }
         }
 
-        if (now_s() >= next_state) {
-            int s = get_state(st);
+        selection(sel);
+        if (now_s() >= next_state || (!fails && strcmp(sel, asked))) {     // nach dem Antippen gleich fragen
+            strcpy(asked, sel);
+            int s = get_state(st, sel);
             if (s == 200) {
                 t_ok = now_s();
                 fails = 0;
@@ -485,9 +505,10 @@ static void task(void *arg)
             }
             next_state = now_s() + (fails ? 3 << (fails - 1) : 3);       // bei Störungen bis 96 s Abstand
             if (s != 200) continue;
-            if (st->has_nearest) {
-                need_picture(UI_PIC_LOGO, st->nearest.logo_url, have[UI_PIC_LOGO], failed[UI_PIC_LOGO], &retry[UI_PIC_LOGO]);
-                need_picture(UI_PIC_PROFILE, st->nearest.img_url, have[UI_PIC_PROFILE], failed[UI_PIC_PROFILE], &retry[UI_PIC_PROFILE]);
+            const fr_nearest_t *n = st->has_selected ? &st->selected : st->has_nearest ? &st->nearest : NULL;
+            if (n) {
+                need_picture(UI_PIC_LOGO, n->logo_url, have[UI_PIC_LOGO], failed[UI_PIC_LOGO], &retry[UI_PIC_LOGO]);
+                need_picture(UI_PIC_PROFILE, n->img_url, have[UI_PIC_PROFILE], failed[UI_PIC_PROFILE], &retry[UI_PIC_PROFILE]);
             }
         }
         if (fails) continue;

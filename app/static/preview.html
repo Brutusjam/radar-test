@@ -17,17 +17,10 @@
       <canvas id="air" width="1024" height="600"></canvas>
       <div class="pill tl">RADAR · <span id="r-site">ERSTFELD</span></div>
       <div class="pill tr"><span id="r-dot" class="dot"></span><span id="r-live">LIVE · --:--</span></div>
-      <div class="rfoot">
-        <div class="pill legend">
-          <div class="lg-t">HÖHE</div>
-          <div class="lg-bar"></div>
-          <div class="lg-s"><span>0</span><span>6'000</span><span>12'000 m</span></div>
-        </div>
-        <div class="pill info" id="r-info">Warte auf Daten …</div>
-        <div class="pill scale">
-          <div class="sc"><div class="sc-bar"></div><div class="sc-t">10 km</div></div>
-          <div class="north">N ↑</div>
-        </div>
+      <div class="pill rfoot">
+        <div class="info" id="r-info">Warte auf Daten …</div>
+        <div class="legend"><span>0</span><div class="lg-bar"></div><span>12'000 m</span></div>
+        <div class="scale"><div class="sc-bar"></div><span>5 km</span><span class="north">N↑</span></div>
       </div>
       <div id="offline" hidden>
         <div class="off-clock" id="off-clock">--:--</div>
@@ -90,7 +83,7 @@
   <div class="status" id="status">–</div>
   <a id="json" href="/api/v1/state" target="_blank" rel="noopener">JSON</a>
 </nav>
-<p class="hint">Antippen des Bildschirms wechselt zwischen Radar und Detailansicht; nach 2 Minuten gilt wieder die Automatik. Karte: © swisstopo, BAFU, ASTRA</p>
+<p class="hint">Ein Flugzeug antippen zeigt seine Einzelheiten, sonst irgendwo das nächste; nochmals antippen führt zurück zum Radar. Nach 2 Minuten gilt wieder die Automatik. Karte: © swisstopo, BAFU, ASTRA</p>
 <script src="/static/app.js"></script>
 </body>
 </html>

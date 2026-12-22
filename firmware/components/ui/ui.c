@@ -7,7 +7,7 @@
 ui_t ui;
 
 static lv_obj_t *radar, *detail, *map, *l_title, *dot, *l_live, *l_count, *l_next, *l_flight, *l_info, *off, *off_clock, *off_sub;
-static bool manual, manual_nearest;        // nach Antippen, gilt manual_view_s lang
+static enum { M_AUTO, M_RADAR, M_NEAREST, M_SELECTED } manual;    // nach Antippen, gilt manual_view_s lang; M_SELECTED: ui.sel
 static double manual_until;
 static bool showing_detail;
 
@@ -45,7 +45,7 @@ static lv_obj_t *pill(lv_obj_t *p, int x, int y, int w, int h)
 {
     lv_obj_t *o = ui_box(p, x, y, w, h);
     lv_obj_set_style_bg_color(o, lv_color_hex(C_PILL), 0);
-    lv_obj_set_style_bg_opa(o, 209, 0);
+    lv_obj_set_style_bg_opa(o, PILL_OPA, 0);
     lv_obj_set_style_radius(o, 8, 0);
     return o;
 }
@@ -77,39 +77,35 @@ static void radar_create(lv_obj_t *p)
     l_live = ui_label(tr, &fr_mono15, 0xeef2f5, "");
     lv_obj_set_style_text_letter_space(l_live, 2, 0);
 
-    // Legende der Höhenfarben
-    lv_obj_t *lg = pill(p, 16, 532, 174, 54);
-    lv_obj_t *l = ui_label(lg, &fr_sans11, 0x9aa6b2, "HÖHE");
-    lv_obj_set_pos(l, 12, 6);
-    lv_obj_set_style_text_letter_space(l, 1, 0);
+    // Fusszeile: links die Angaben zum nächsten Flugzeug, rechts Höhenfarben, Massstab und Norden
+    lv_obj_t *ft = pill(p, 16, UI_H - 46, UI_W - 32, 34);
+    lv_obj_t *in = ui_box(ft, 0, 0, 648, 34);
+    row(in, 14, 10);
+    l_count = ui_label(in, &fr_mono15, 0xeef2f5, "");
+    l_next = ui_label(in, &fr_sans15, 0xeef2f5, "am nächsten:");
+    l_flight = ui_label(in, &fr_mono15b, 0xeef2f5, "");
+    l_info = ui_label(in, &fr_sans15, C_SOFT, "");
+    lv_obj_set_flex_grow(l_info, 1);
+    lv_obj_set_height(l_info, lv_font_get_line_height(&fr_sans15));
+    lv_label_set_long_mode(l_info, LV_LABEL_LONG_MODE_DOTS);
+
+    lv_obj_align(ui_label(ft, &fr_sans13, C_SOFT, "0"), LV_ALIGN_LEFT_MID, 658, 0);
     for (int i = 0; i < 4; i++) {          // vier Verläufe nebeneinander ergeben die fünf Farbstufen
-        lv_obj_t *b = ui_box(lg, 12 + i * 37, 23, 38, 8);
+        lv_obj_t *b = ui_box(ft, 673 + i * 28, 13, 28, 8);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(b, lv_color_hex(fr_alt_color(true, i * 3000)), 0);
         lv_obj_set_style_bg_grad_color(b, lv_color_hex(fr_alt_color(true, (i + 1) * 3000)), 0);
         lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_HOR, 0);
     }
-    lv_obj_set_pos(ui_label(lg, &fr_sans11, 0xc0c9d2, "0"), 12, 35);
-    lv_obj_align(ui_label(lg, &fr_sans11, 0xc0c9d2, "6'000"), LV_ALIGN_TOP_MID, 0, 35);
-    lv_obj_align(ui_label(lg, &fr_sans11, 0xc0c9d2, "12'000 m"), LV_ALIGN_TOP_RIGHT, -8, 35);
+    lv_obj_align(ui_label(ft, &fr_sans13, C_SOFT, "12'000 m"), LV_ALIGN_LEFT_MID, 792, 0);
 
-    lv_obj_t *in = pill(p, 202, 541, 626, 45);
-    row(in, 16, 10);
-    l_count = ui_label(in, &fr_mono15, 0xeef2f5, "");
-    l_next = ui_label(in, &fr_sans15, 0xeef2f5, "nächster:");
-    l_flight = ui_label(in, &fr_mono15b, 0xeef2f5, "");
-    l_info = ui_label(in, &fr_sans15, 0xc0c9d2, "");
-    lv_obj_set_flex_grow(l_info, 1);
-    lv_obj_set_height(l_info, lv_font_get_line_height(&fr_sans15));
-    lv_label_set_long_mode(l_info, LV_LABEL_LONG_MODE_DOTS);
-
-    lv_obj_t *sc = pill(p, 840, 541, 168, 45);
-    lv_obj_t *b = ui_box(sc, 12, 11, 100, 6);
+    lv_obj_t *b = ui_box(ft, 0, 0, 50, 6);
     lv_obj_set_style_border_width(b, 2, 0);
     lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM | LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT, 0);
     lv_obj_set_style_border_color(b, lv_color_hex(0xdfe5ea), 0);
-    lv_obj_set_pos(ui_label(sc, &fr_sans11, 0xc0c9d2, "10 km"), 12, 22);
-    lv_obj_align(ui_label(sc, &fr_mono17b, 0x5fd38d, "N↑"), LV_ALIGN_RIGHT_MID, -12, 0);
+    lv_obj_align(b, LV_ALIGN_RIGHT_MID, -82, 0);
+    lv_obj_align(ui_label(ft, &fr_sans13, C_SOFT, "5 km"), LV_ALIGN_RIGHT_MID, -44, 0);
+    lv_obj_align(ui_label(ft, &fr_mono17b, 0x5fd38d, "N↑"), LV_ALIGN_RIGHT_MID, -12, 0);
 
     off = pill(p, 0, 0, 470, 220);
     lv_obj_align(off, LV_ALIGN_CENTER, 0, 0);
@@ -131,12 +127,21 @@ static double age_s(void)
 }
 static bool is_offline(void) { return age_s() > ui.cfg.offline_s; }
 
-static bool want_detail(void)
+static void set_manual(int m, const char *sel)
 {
-    if (!ui.have || !ui.st->has_nearest || is_offline()) return false;
-    if (manual && ui.plat.mono_s() < manual_until) return manual_nearest;
-    manual = false;
-    return ui.st->view_nearest;
+    manual = m;
+    manual_until = ui.plat.mono_s() + ui.cfg.manual_view_s;
+    snprintf(ui.sel, sizeof ui.sel, "%s", sel);
+}
+
+// Flugzeug der Detailansicht, NULL: Radar
+static const fr_nearest_t *wanted(void)
+{
+    if (manual && ui.plat.mono_s() >= manual_until) set_manual(M_AUTO, "");
+    if (!ui.have || is_offline() || manual == M_RADAR) return NULL;
+    if (manual == M_SELECTED)                  // bis zur Antwort des Servers bleibt das Radar
+        return ui.st->has_selected && !strcmp(ui.st->selected.id, ui.sel) ? &ui.st->selected : NULL;
+    return ui.st->has_nearest && (manual == M_NEAREST || ui.st->view_nearest) ? &ui.st->nearest : NULL;
 }
 
 static void clock_text(char out[6])
@@ -194,8 +199,9 @@ static void refresh(void)
         ui_text(off_sub, s);
     }
 
-    bool d = want_detail();
-    if (d) detail_update(&ui.st->nearest);
+    const fr_nearest_t *w = wanted();
+    bool d = w != NULL;
+    if (d) detail_update(w);
     if (d != showing_detail) {
         showing_detail = d;
         ui_show(detail, d);
@@ -212,11 +218,12 @@ static void tick(lv_timer_t *t)
     if (++k % 4 == 0) refresh();
 }
 
-static void toggle(void)
+// Im Radar öffnet ein Flugzeug seine Einzelheiten, jede andere Stelle das nächste. Zurück geht es überall.
+static void tap(int x, int y)
 {
-    manual_nearest = !showing_detail;
-    manual = true;
-    manual_until = ui.plat.mono_s() + ui.cfg.manual_view_s;
+    const char *id = showing_detail ? NULL : air_hit(x, y);
+    if (id) set_manual(M_SELECTED, id);
+    else set_manual(showing_detail ? M_RADAR : M_NEAREST, "");
     refresh();
 }
 
@@ -226,7 +233,9 @@ static void touched(lv_event_t *e)
         lv_indev_wait_release(lv_indev_active());
         ui_setup_open(true);
     } else {
-        toggle();
+        lv_point_t p;
+        lv_indev_get_point(lv_indev_active(), &p);
+        tap(p.x, p.y);
     }
 }
 
@@ -243,7 +252,7 @@ void ui_init(const ui_platform_t *p)
 
     lv_obj_t *scr = lv_screen_active();
     lv_obj_remove_style_all(scr);
-    lv_obj_set_style_bg_color(scr, lv_color_hex(C_RADAR), 0);
+    lv_obj_set_style_bg_color(scr, lv_color_hex(C_MAP), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
@@ -270,6 +279,7 @@ void ui_set_state(const fr_state_t *s)
     ui.have = true;
     ui.t_ok = ui.plat.mono_s();
     ui.offset = s->now - ui.t_ok;
+    if (manual == M_SELECTED && !s->has_selected && !strcmp(s->asked, ui.sel)) set_manual(M_AUTO, "");   // Flugzeug ist weg
     air_update();
     refresh();
 }
@@ -316,4 +326,8 @@ int ui_brightness(void)
     return fr_in_window(hm, ui.cfg.night_from, ui.cfg.night_to) ? ui.cfg.night_brightness : ui.cfg.day_brightness;
 }
 
-void ui_test_tap(void) { toggle(); }
+void ui_selection(char out[12]) { strcpy(out, ui.sel); }
+
+void ui_test_tap(void) { tap(-1000, -1000); }
+void ui_test_tap_at(int x, int y) { tap(x, y); }
+bool ui_test_detail(void) { return showing_detail; }

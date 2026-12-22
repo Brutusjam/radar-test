@@ -1,4 +1,4 @@
-"""Erzeugt die Karte: graues Relief, Kantonsgrenzen, Seen, Flüsse und Strassen aus Daten des Bundes.
+"""Erzeugt die Karte: schieferblaues Relief, Kantonsgrenzen, Seen, Flüsse und Strassen aus Daten des Bundes.
 
 Start im Hauptordner:  python tools/karte.py        (braucht Internet und numpy)
 Ergebnis:              app/static/relief.jpg, app/static/map_uri.json
@@ -29,6 +29,8 @@ OUT = ROOT / 'app' / 'static'
 CACHE = Path(tempfile.gettempdir()) / 'flugradar-karte'
 API = 'https://api3.geo.admin.ch/rest/services/api/MapServer/identify'
 WMS = 'https://wms.geo.admin.ch/'
+URI_RGB = (70, 92, 108), (122, 146, 161)     # Schatten und Licht im Kanton Uri
+OTHER_RGB = (52, 69, 83), (84, 103, 118)     # und in den Nachbarkantonen
 BBOX = (7.95, 46.47, 9.35, 47.04)            # West, Süd, Ost, Nord; etwas grösser als der Ausschnitt
 
 
@@ -146,15 +148,16 @@ def relief(uri: list) -> Image.Image:
     iu, iv = u.astype(int), v.astype(int)
     fu, fv = u - iu, v - iv
     g = ((a[iv, iu] * (1 - fu) + a[iv, iu + 1] * fu) * (1 - fv) + (a[iv + 1, iu] * (1 - fu) + a[iv + 1, iu + 1] * fu) * fv) / 255
-    # Dunkel abgetönt, damit Flugzeuge und Schrift gut lesbar bleiben; Uri heller als die Nachbarn
+    # Wenig Unterschied zwischen Licht und Schatten, damit sich die Flugzeuge abheben; Uri heller als die Nachbarn
     m = Image.new('L', (W * 4, H * 4), 0)
     for ring in uri:
         ImageDraw.Draw(m).polygon([(x * 4, y * 4) for x, y in px(ring)], fill=255)
     inside = np.asarray(m.resize((W, H), Image.Resampling.LANCZOS), dtype=np.float32) / 255
     g = np.clip((g - 0.12) / 0.83, 0, 1) ** 1.3
-    tone = inside * (18 + 112 * g) + (1 - inside) * (14 + 54 * g)
-    rgb = np.stack([tone * f for f in (0.98, 1.0, 1.02)], axis=-1)          # ganz leicht kühles Grau
-    return Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8), 'RGB')
+    g, inside = g[..., None], inside[..., None]
+    uri_rgb, other_rgb = ((1 - g) * np.array(dark) + g * np.array(light) for dark, light in (URI_RGB, OTHER_RGB))
+    rgb = inside * uri_rgb + (1 - inside) * other_rgb
+    return Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8), 'RGB').filter(ImageFilter.GaussianBlur(0.8))
 
 
 def main() -> None:

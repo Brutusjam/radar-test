@@ -347,3 +347,46 @@ def test_helvetic_fuer_swiss():
     assert (d['kind'], d['from']['iata'], d['to']['iata']) == ('route', 'MXP', 'ZRH')
     assert d['airline'] == 'Helvetic Airways' and d['airline_short'] == 'Helvetic' and d['cs'] == 'SWR3KT'
     assert d['logo'] == '/api/v1/logo/OAW.svg'
+
+
+def test_angetipptes_flugzeug(monkeypatch):
+    c = _client(monkeypatch)
+    s = c.get('/api/v1/state').json()
+    assert s['selected'] is None
+    far = s['contacts'][-1]
+    assert far['id'] != s['nearest']['id']
+    r = c.get('/api/v1/state', params={'sel': far['id']}).json()
+    n = r['selected']
+    assert n['id'] == far['id'] and n['cs'] == far['cs'] and n['dir'] and 'img_bin' in n and 'logo_bin' in n
+    assert r['nearest']['id'] == s['nearest']['id'] and r['view'] == s['view']   # die Automatik bleibt für alle gleich
+    r = c.get('/api/v1/state', params={'sel': s['nearest']['id']}).json()
+    assert r['selected'] == r['nearest']
+    for bad in ('', 'gibtsnicht', '../x'):
+        assert c.get('/api/v1/state', params={'sel': bad}).json()['selected'] is None
+
+
+def test_angetipptes_flugzeug_laedt_route(monkeypatch):
+    """Ausserhalb des Nahbereichs kommt die Route erst auf Anfrage und bleibt geladen, solange gefragt wird."""
+    monkeypatch.setattr(state, 'ENRICH_KM', 0)
+
+    class Fixed(DemoSource):       # immer dieselben Positionen, unabhängig von der Uhrzeit
+        def _pos(self, t, now):
+            return super()._pos(t, 0)
+
+    async def go():
+        t = state.Tracker('erstfeld', Fixed(*ERST), 0.5)
+        t.start()
+        s = await t.state()
+        far = next(c for c in reversed(s['contacts']) if c['cs'][:3] in ('SWR', 'DLH', 'KLM', 'EZS') and c['id'] != s['nearest']['id'])
+        key = ('route', far['cs'])
+        before = key in t.known
+        n = (await t.state(far['id']))['selected']
+        await t._fetch()
+        kept = key in t.known
+        t.selected[far['id']] -= state.SELECT_KEEP_S + 1
+        await t._fetch()
+        after = key in t.known
+        await t.stop()
+        return before, n, kept, after
+    before, n, kept, after = asyncio.run(go())
+    assert not before and n['from'] and n['to'] and kept and not after

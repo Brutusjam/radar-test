@@ -59,8 +59,8 @@ void raster_poly(raster_t *r, const float (*pts)[2], int n, float scale, float d
             }
             float d = sqrtf(d2);
             uint32_t *px = &r->px[y * r->size + x];
+            if (stroke_w > 0) blend(px, stroke, in ? 1 : clamp01(0.5f + stroke_w - d));
             blend(px, fill, clamp01(0.5f - (in ? -d : d)));
-            if (stroke_w > 0) blend(px, stroke, clamp01(0.5f + stroke_w / 2 - d));
         }
     }
 }
@@ -106,7 +106,7 @@ void raster_plane(raster_t *r, float scale, float deg, uint32_t fill, uint32_t s
     raster_poly(r, (const float (*)[2])p, n, scale, deg, fill, stroke, stroke_w);
 }
 
-void raster_heli(raster_t *r, float deg, uint32_t fill)
+void raster_heli(raster_t *r, float scale, float deg, uint32_t fill, uint32_t stroke)
 {
     static const float boom[][2] = {{-1.1f, 5}, {1.1f, 5}, {1.1f, 15}, {-1.1f, 15}};
     static const float tail[][2] = {{-4, 13}, {4, 13}, {4, 15.2f}, {-4, 15.2f}};
@@ -115,10 +115,15 @@ void raster_heli(raster_t *r, float deg, uint32_t fill)
         e[i][0] = 4.6f * cosf(RAD(18 * i));
         e[i][1] = 6.6f * sinf(RAD(18 * i));
     }
-    raster_ring(r, 12, 1.5f, fill, 4, 3, deg);
-    raster_poly(r, boom, 4, 1, deg, fill, 0, 0);
-    raster_poly(r, tail, 4, 1, deg, fill, 0, 0);
-    raster_poly(r, (const float (*)[2])e, 20, 1, deg, fill, 0x0b0f13, 1);
+    raster_ring(r, 12 * scale, 4 * scale, stroke, 0, 0, 0);
+    raster_ring(r, 12 * scale, 1.6f * scale, fill, 4 * scale, 3 * scale, deg);
+    for (int k = 0; k < 2; k++) {              // zuerst alle Ränder, dann die Füllungen darüber
+        uint32_t c = k ? fill : stroke;
+        float w = k ? 0 : scale;
+        raster_poly(r, boom, 4, scale, deg, c, stroke, w);
+        raster_poly(r, tail, 4, scale, deg, c, stroke, w);
+        raster_poly(r, (const float (*)[2])e, 20, scale, deg, c, stroke, w);
+    }
 }
 
 void raster_needle(raster_t *r, float deg, uint32_t color)

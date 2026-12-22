@@ -41,11 +41,13 @@ typedef struct {
     double now;
     char site_name[32], data_clock[8];
     double data_age_s;
-    bool demo, view_nearest, night, has_nearest;
+    bool demo, view_nearest, night, has_nearest, has_selected;
     int brightness;                    // Prozent
     int count;                         // laut Server, kann grösser als n sein
     int n;
     fr_nearest_t nearest;
+    char asked[12];                    // angefragte Auswahl, setzt der Abrufer nach fr_state_parse
+    fr_nearest_t selected;             // Einzelheiten dazu, sofern noch in Reichweite
     fr_contact_t contacts[FR_MAX_CONTACTS];
 } fr_state_t;
 

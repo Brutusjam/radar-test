@@ -197,6 +197,11 @@ bool fr_state_parse(const char *json, size_t len, fr_state_t *out)
     out->has_nearest = cJSON_IsObject(n);
     if (out->has_nearest) parse_nearest(n, &out->nearest);
     else memset(&out->nearest, 0, sizeof out->nearest);
+    n = cJSON_GetObjectItemCaseSensitive(o, "selected");
+    out->has_selected = cJSON_IsObject(n);
+    if (out->has_selected) parse_nearest(n, &out->selected);
+    else memset(&out->selected, 0, sizeof out->selected);
+    out->asked[0] = 0;
     cJSON_Delete(o);
     return true;
 }
@@ -241,8 +246,8 @@ void fr_fmt_dur(char *buf, size_t n, int min)
 uint32_t fr_alt_color(bool has_alt, int alt_m)
 {
     static const struct { int m; uint8_t c[3]; } S[] = {
-        {0, {76, 175, 80}}, {3000, {192, 202, 51}}, {6000, {255, 193, 7}}, {9000, {255, 138, 30}}, {12000, {236, 64, 122}}};
-    if (!has_alt) return 0x9aa6b2;
+        {0, {94, 226, 120}}, {3000, {212, 232, 60}}, {6000, {255, 208, 40}}, {9000, {255, 152, 60}}, {12000, {255, 104, 160}}};
+    if (!has_alt) return 0xdfe7ed;
     alt_m = clampi(alt_m, 0, 12000);
     int i = 1;
     while (i < 4 && alt_m > S[i].m) i++;

@@ -1,4 +1,4 @@
-// Detailansicht «Der Himmel über Erstfeld» zum nächsten Flugzeug
+// Detailansicht «Der Himmel über Erstfeld» zum nächsten oder angetippten Flugzeug
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>

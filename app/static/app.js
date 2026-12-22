@@ -14,7 +14,9 @@ let offset = 0;          // Serverzeit minus Browserzeit (s)
 let lastOk = 0;          // Browserzeit der letzten erfolgreichen Antwort (ms)
 let started = Date.now();
 let srcSel = '', viewSel = 'auto', nightSel = 'auto';
-let manual = null;       // { view, until } nach Antippen
+let manual = null;       // { view, until, id } nach Antippen; view 'selected': Flugzeug id
+let hits = [];           // gezeichnete Flugzeuge mit Schild, zum Antippen
+let pollNo = 0;
 let lastErr = '';
 let pollTimer = null;
 
@@ -30,9 +32,9 @@ function fmtDur(min) {
 const TREND = { steigt: 'im Steigflug', sinkt: 'im Sinkflug', reiseflug: 'im Reiseflug' };
 
 // ---------- Farben nach Höhe ----------
-const STOPS = [[0, [76, 175, 80]], [3000, [192, 202, 51]], [6000, [255, 193, 7]], [9000, [255, 138, 30]], [12000, [236, 64, 122]]];
+const STOPS = [[0, [94, 226, 120]], [3000, [212, 232, 60]], [6000, [255, 208, 40]], [9000, [255, 152, 60]], [12000, [255, 104, 160]]];
 function altColor(m) {
-  if (m == null) return '#9aa6b2';
+  if (m == null) return '#dfe7ed';
   if (m <= 0) m = 0;
   for (let i = 1; i < STOPS.length; i++) {
     if (m <= STOPS[i][0] || i === STOPS.length - 1) {
@@ -41,7 +43,7 @@ function altColor(m) {
       return `rgb(${c0.map((v, k) => Math.round(v + (c1[k] - v) * t)).join(',')})`;
     }
   }
-  return '#ec407a';
+  return '#ff68a0';
 }
 
 // ---------- Projektion ----------
@@ -51,20 +53,16 @@ function px(x, y) {
 }
 
 // ---------- Karte: dasselbe fertige Bild, das auch das Display bekommt ----------
-function halo(ctx, text, x, y, color, font, align = 'left') {
-  ctx.font = font; ctx.textAlign = align;
-  ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#11171c';
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = color; ctx.fillText(text, x, y);
-}
 function drawMap() {
   const ctx = $('map').getContext('2d');
-  ctx.fillStyle = '#161c22'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#344553'; ctx.fillRect(0, 0, W, H);
   if (MAP) ctx.drawImage(MAP, 0, 0, W, H);
 }
 
 // ---------- Flugzeuge (jedes Bild neu) ----------
 const PLANE = new Path2D('M0 -13C1.6 -13 2.2 -11 2.2 -8L2.2 -3L13 3.4L13 5.8L2.2 2.6L2 8.6L5.6 11.2L5.6 13.2L0 11.8L-5.6 13.2L-5.6 11.2L-2 8.6L-2.2 2.6L-13 5.8L-13 3.4L-2.2 -3L-2.2 -8C-2.2 -11 -1.6 -13 0 -13Z');
+const HELI = new Path2D('M-4.6 0A4.6 6.6 0 1 1 4.6 0A4.6 6.6 0 1 1 -4.6 0ZM-1.1 5H1.1V15H-1.1ZM-4 13H4V15.2H-4Z');
+const RIM = '#0a141c';     // dunkler Rand um Flugzeuge und Spuren, trennt sie vom Relief
 function extrap(c, t) {
   let x = c.x_km, y = c.y_km;
   if (c.gs_kmh && c.trk != null && !c.ground) {
@@ -79,23 +77,28 @@ function overlaps(b, boxes) { return boxes.some((o) => b[0] < o[2] && b[2] > o[0
 function drawAir() {
   const ctx = $('air').getContext('2d');
   ctx.clearRect(0, 0, W, H);
+  hits = [];
   if (!ST || isOffline()) return;
   const t = Date.now() / 1000 + offset;
-  const nearId = ST.nearest ? ST.nearest.id : null;
+  const nearId = ST.nearest ? ST.nearest.id : null, selId = selected();
   const items = ST.contacts.map((c) => { const [x, y] = extrap(c, t); const [a, b] = px(x, y); return { c, x, y, a, b }; })
     .filter((i) => i.a > -40 && i.a < W + 40 && i.b > -40 && i.b < H + 40);
+  hits = items.map((i) => ({ id: i.c.id, a: i.a, b: i.b, box: null }));
   // Flugspur und Kurslinie
   for (const i of items) {
     const col = altColor(i.c.alt_m);
     const pts = i.c.trail.map(([x, y]) => px(x, y)).concat([[i.a, i.b]]);
-    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = col;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.45; ctx.lineWidth = 6; ctx.strokeStyle = RIM;
+    ctx.beginPath(); pts.forEach((p) => ctx.lineTo(...p)); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = col;
     for (let k = 1; k < pts.length; k++) {
-      ctx.globalAlpha = 0.15 + 0.6 * (k / (pts.length - 1));
+      ctx.globalAlpha = 0.25 + 0.7 * (k / (pts.length - 1));
       ctx.beginPath(); ctx.moveTo(...pts[k - 1]); ctx.lineTo(...pts[k]); ctx.stroke();
     }
     if (i.c.gs_kmh && i.c.trk != null && !i.c.ground) {
       const d = i.c.gs_kmh / 60 * CFG.radar.px_per_km, r = i.c.trk * Math.PI / 180;  // 1 Minute voraus
-      ctx.globalAlpha = 0.35; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+      ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(i.a, i.b); ctx.lineTo(i.a + d * Math.sin(r), i.b - d * Math.cos(r)); ctx.stroke(); ctx.setLineDash([]);
     }
   }
@@ -105,30 +108,34 @@ function drawAir() {
   for (const i of order) {
     const near = i.c.id === nearId, col = altColor(i.c.alt_m);
     ctx.save(); ctx.translate(i.a, i.b);
-    if (near) { ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+    if (near || i.c.id === selId) { ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
     ctx.rotate((i.c.trk || 0) * Math.PI / 180);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = RIM; ctx.fillStyle = i.c.ground && !i.c.heli ? '#c4d0d9' : col;
     if (i.c.heli) {
-      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.setLineDash([4, 3]); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
-      ctx.beginPath(); ctx.ellipse(0, 0, 4.6, 6.6, 0, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = '#0b0f13'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillRect(-1.1, 5, 2.2, 10); ctx.fillRect(-4, 13, 8, 2.2);
+      ctx.scale(1.35, 1.35);
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.stroke();
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = RIM; ctx.lineWidth = 2; ctx.stroke(HELI); ctx.fill(HELI);
     } else {
-      const s = near ? 1.35 : (i.c.ground ? 0.75 : 1.05);
+      const s = near ? 1.75 : (i.c.ground ? 0.9 : 1.45);
       ctx.scale(s, s);
-      ctx.fillStyle = i.c.ground ? '#6b7783' : col; ctx.fill(PLANE);
-      ctx.strokeStyle = near ? '#fff' : '#0b0f13'; ctx.lineWidth = 1.2 / s; ctx.stroke(PLANE);
+      ctx.lineWidth = 4; ctx.stroke(PLANE); ctx.fill(PLANE);
     }
     ctx.restore();
   }
   // Beschriftung: nächstes zuerst, dann die 5 nächsten, dann der Rest wenn Platz
-  const boxes = [[W / 2 - 520, 0, W / 2 + 520, 56], [0, H - 70, W, H]];  // Kopf- und Fusszeile frei halten
+  const boxes = [[0, 0, W, 56], [0, H - 50, W, H], ...items.map((i) => [i.a - 14, i.b - 14, i.a + 14, i.b + 14])];  // Kopf- und Fusszeile und Flugzeuge frei halten
   const lab = items.filter((i) => !i.c.ground).sort((p, q) => (q.c.id === nearId) - (p.c.id === nearId) || q.c.label - p.c.label || p.c.dist_km - q.c.dist_km);
   for (const i of lab) {
     const big = i.c.label, near = i.c.id === nearId;
-    const off = near ? 24 : 17;
-    ctx.font = `600 ${big ? 15 : 12.5}px "IBM Plex Mono", monospace`;
-    const w = Math.max(ctx.measureText(i.c.cs).width, big && i.c.alt_m != null ? ctx.measureText(`${fmtInt(i.c.alt_m)} m`).width : 0);
-    const h = big ? 30 : 14;
-    const cand = [[i.a + off, i.b - (big ? 12 : 10), 'left'], [i.a - off, i.b - (big ? 12 : 10), 'right'], [i.a + off, i.b + 6, 'left'], [i.a - off, i.b + 6, 'right']];
+    const off = near ? 32 : 22;
+    const fCs = `600 ${big ? 15 : 13}px "IBM Plex Mono", monospace`, fAlt = '600 13px "IBM Plex Mono", monospace';
+    const alt = big && i.c.alt_m != null ? `${fmtInt(i.c.alt_m)} m` : '';
+    ctx.font = fCs; let w = ctx.measureText(i.c.cs).width;
+    ctx.font = fAlt; w = Math.ceil(Math.max(w, ctx.measureText(alt).width)) + 15;   // Streifen links oder rechts, dazu Rand
+    const h = alt ? 38 : 20;
+    const cand = [[i.a + off, i.b - h / 2, 'left'], [i.a - off, i.b - h / 2, 'right'], [i.a + off, i.b + 8, 'left'], [i.a - off, i.b + 8, 'right'],
+      [i.a + off, i.b - 8 - h, 'left'], [i.a - off, i.b - 8 - h, 'right']];
     let chosen = null;
     for (const [x, y, al] of cand) {
       const box = al === 'left' ? [x, y, x + w, y + h] : [x - w, y, x, y + h];
@@ -138,13 +145,30 @@ function drawAir() {
     if (!chosen) {
       if (!big) continue;
       const left = i.a + off + w > W - 4, x = left ? i.a - off : i.a + off;
-      const y = Math.max(60, Math.min(H - 76 - h, i.b - 12));
+      const y = Math.max(60, Math.min(H - 54 - h, i.b - h / 2));
       chosen = [x, y, left ? 'right' : 'left', left ? [x - w, y, x, y + h] : [x, y, x + w, y + h]];
     }
-    const [x, y, al, box] = chosen; boxes.push(box);
-    halo(ctx, i.c.cs, x, y + (big ? 12 : 10), '#ffffff', `600 ${big ? 15 : 12.5}px "IBM Plex Mono", monospace`, al);
-    if (big && i.c.alt_m != null) halo(ctx, `${fmtInt(i.c.alt_m)} m`, x, y + 27, altColor(i.c.alt_m), '12.5px "IBM Plex Mono", monospace', al);
+    const [x, y, al, box] = chosen, left = al === 'left', col = altColor(i.c.alt_m); boxes.push(box);
+    hits.find((o) => o.id === i.c.id).box = box;
+    ctx.fillStyle = 'rgba(12,26,36,.86)'; ctx.beginPath(); ctx.roundRect(box[0], y, w, h, 5); ctx.fill();
+    ctx.fillStyle = col; ctx.fillRect(left ? x : x - 3, y, 3, h);
+    const tx = left ? x + 8 : x - 8;
+    ctx.textAlign = al; ctx.font = fCs; ctx.fillStyle = '#fff'; ctx.fillText(i.c.cs, tx, y + (alt ? 16 : 14.5));
+    if (alt) { ctx.font = fAlt; ctx.fillStyle = col; ctx.fillText(alt, tx, y + 32); }
   }
+}
+
+// Angetipptes Flugzeug: Symbol oder Schild, mit Spielraum für den Finger. Die Fusszeile gehört dem nächsten.
+const TAP_PX = 30;
+function hitAt(x, y) {
+  if (y > H - 50) return null;
+  let best = null, min = TAP_PX;
+  for (const h of hits) {
+    let d = Math.max(0, Math.hypot(x - h.a, y - h.b) - 14);
+    if (h.box) d = Math.min(d, Math.hypot(Math.max(h.box[0] - x, 0, x - h.box[2]), Math.max(h.box[1] - y, 0, y - h.box[3])));
+    if (d < min) { min = d; best = h.id; }
+  }
+  return best;
 }
 
 // ---------- Fallblatt ----------
@@ -175,7 +199,7 @@ function setFlaps(el, text) {
 // ---------- Detailansicht ----------
 let lastImg;  // undefined, damit der erste Aufruf das Bild immer setzt
 function renderDetail() {
-  const n = ST && ST.nearest;
+  const n = shown();
   if (!n) return;
   const route = n.kind === 'route';
   $('d-route').hidden = !route; $('d-noroute').hidden = route;
@@ -229,14 +253,21 @@ function ageS() {
 const isOffline = () => ageS() > CFG.offline_s;
 const isStale = () => ageS() > CFG.stale_s;
 
-function currentView() {
-  if (!ST || isOffline()) return 'radar';
-  const has = !!ST.nearest;
-  let v = ST.view;
-  if (viewSel !== 'auto') v = viewSel;
-  else if (manual && Date.now() < manual.until) v = manual.view;
-  return v === 'nearest' && has ? 'nearest' : 'radar';
+// Kennung des angetippten Flugzeugs, solange die Auswahl gilt
+function selected() {
+  if (manual && Date.now() >= manual.until) manual = null;
+  return manual && manual.view === 'selected' ? manual.id : null;
 }
+
+// Flugzeug der Detailansicht, null: Radar
+function shown() {
+  if (!ST || isOffline()) return null;
+  const id = selected();
+  if (id) return ST.selected && ST.selected.id === id ? ST.selected : null;   // bis zur Antwort bleibt das Radar
+  const v = viewSel !== 'auto' ? viewSel : manual ? manual.view : ST.view;
+  return v === 'nearest' ? ST.nearest : null;
+}
+const currentView = () => (shown() ? 'nearest' : 'radar');
 
 function renderChrome() {
   const clock = CLOCK.format(new Date());
@@ -257,7 +288,7 @@ function renderChrome() {
     if (n) {
       const rt = n.kind === 'route' ? `${n.from.city} → ${n.to.city} · ` : '';
       const alt = n.alt_m != null ? `${fmtInt(n.alt_m)} m · ` : '';
-      html += `<span class="g">·</span><span>nächster:</span><span class="b">${esc(n.flight || n.cs)}</span><span class="s">${esc(rt + alt + fmtKm(n.dist_km) + ' km')}</span>`;
+      html += `<span class="g">·</span><span>am nächsten:</span><span class="b">${esc(n.flight || n.cs)}</span><span class="s">${esc(rt + alt + fmtKm(n.dist_km) + ' km')}</span>`;
     }
     info.innerHTML = html;
   }
@@ -273,17 +304,23 @@ function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 // ---------- Daten holen ----------
 async function poll() {
+  const no = ++pollNo, id = selected(), q = new URLSearchParams();
+  if (srcSel) q.set('source', srcSel);
+  if (id) q.set('sel', id);
   try {
-    const r = await fetch(`/api/v1/state${srcSel ? `?source=${srcSel}` : ''}`, { cache: 'no-store' });
+    const r = await fetch(`/api/v1/state?${q}`, { cache: 'no-store' });
     if (r.status === 401) { lastErr = 'Zugang nur mit Schlüssel (Link mit ?key=… öffnen)'; }
     else if (!r.ok) { lastErr = `Server antwortet mit ${r.status}`; }
     else {
       const s = await r.json();
+      if (no !== pollNo) return;               // inzwischen läuft eine neuere Abfrage
       offset = s.now - Date.now() / 1000;
       ST = s; lastOk = Date.now(); lastErr = '';
+      if (id && id === selected() && !s.selected) manual = null;   // Flugzeug ist weg: zurück zur Automatik
       if (currentView() === 'nearest') renderDetail();
     }
   } catch (e) { lastErr = 'Keine Verbindung zum Server'; }
+  if (no !== pollNo) return;
   renderChrome();
   clearTimeout(pollTimer);
   pollTimer = setTimeout(poll, CFG.poll_s * 1000);
@@ -295,11 +332,13 @@ function frame() {
 }
 
 // ---------- Bedienung ----------
-$('screen').addEventListener('click', () => {
-  if (viewSel !== 'auto') return;
-  const v = currentView() === 'radar' ? 'nearest' : 'radar';
-  manual = { view: v, until: Date.now() + CFG.manual_view_s * 1000 };
-  if (v === 'nearest') renderDetail();
+$('screen').addEventListener('click', (e) => {
+  const r = $('screen').getBoundingClientRect(), radar = currentView() === 'radar';
+  const id = radar ? hitAt((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H) : null;
+  if (viewSel !== 'auto') document.querySelector('[data-view="auto"]').click();     // Antippen geht vor
+  manual = { view: id ? 'selected' : radar ? 'nearest' : 'radar', id, until: Date.now() + CFG.manual_view_s * 1000 };
+  if (id) poll();
+  renderDetail();
   renderChrome();
 });
 function group(attr, set) {
