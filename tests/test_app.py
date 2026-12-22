@@ -48,7 +48,7 @@ def test_city_names():
 def test_resolve_img_stages():
     assert state.resolve_img('HB-JCA', 'SWR', 'BCS3')['stage'] == 2
     assert state.resolve_img(None, 'KLM', 'B738')['stage'] == 5
-    assert state.resolve_img(None, 'SWR', 'C172') is None
+    assert state.resolve_img(None, None, 'BR23') is None
 
 
 def test_in_window():
@@ -232,7 +232,8 @@ def test_neue_profile():
     for icao, prof in names.PROFILE_BY_TYPE.items():
         f = state.PROFILE_DIR / f'{prof}_NEUTRAL.svg'
         assert f.exists() and prof in meta, icao
-    for prof in ('BCS1', 'E195', 'B737', 'B788', 'B78X', 'A332', 'PC12', 'H125'):
+    for prof in ('BCS1', 'E195', 'B737', 'B788', 'B78X', 'A332', 'PC12', 'H125',
+                 'C152', 'C172', 'C182', 'P28A', 'DV20', 'DA40', 'DA42', 'SR22', 'DR40'):
         for f in state.PROFILE_DIR.glob(f'{prof}_*.svg'):
             svg = f.read_text(encoding='utf-8')
             ET.fromstring(svg)
@@ -243,6 +244,11 @@ def test_neue_profile():
     assert state.resolve_img(None, 'AUA', 'E195')['url'] == '/api/v1/img/E195_SWR.svg'
     assert state.resolve_img(None, None, 'AS50')['url'] == '/api/v1/img/H125_NEUTRAL.svg'
     assert state.resolve_img(None, 'ALE', 'PC12')['stage'] == 5
+    # Privatflugzeuge: Kennzeichen auf dem Rumpf, eigener Name, langsame Reisegeschwindigkeit
+    assert state.resolve_img('HB-CXY', None, 'C172')['url'] == '/api/v1/img/C172_NEUTRAL.svg?reg=HB-CXY'
+    assert state.resolve_img('HB-KIA', None, 'S22T')['url'] == '/api/v1/img/SR22_NEUTRAL.svg?reg=HB-KIA'
+    for icao in ('C150', 'C152', 'C172', 'C182', 'P28A', 'P28B', 'DV20', 'DA40', 'DA42', 'SR20', 'SR22', 'S22T', 'DR40'):
+        assert icao in names.PROFILE_BY_TYPE and icao in names.TYPE_NAMES and names.cruise_kmh(icao, False) == 230, icao
     # Werkslivery nur ohne Airline und mit Schweizer Kennzeichen
     assert state.resolve_img('HB-FXA', None, 'PC12')['url'] == '/api/v1/img/PC12_PILATUS.svg?reg=HB-FXA'
     assert state.resolve_img('A-102', None, 'PC21')['url'] == '/api/v1/img/PC21_LUFTWAFFE.svg?reg=A-102'
