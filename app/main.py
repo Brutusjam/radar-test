@@ -145,9 +145,9 @@ async def preview():
 
 
 @app.get('/api/v1/state')
-async def state(site: str = 'erstfeld', source: str | None = None):
+async def state(site: str = 'erstfeld', source: str | None = None, sel: str | None = None):
     t = get_tracker(site, source or DEFAULT_SOURCE)
-    return JSONResponse(add_bitmaps(await t.state()), headers={'Cache-Control': 'no-store'})
+    return JSONResponse(add_bitmaps(await t.state(sel)), headers={'Cache-Control': 'no-store'})
 
 
 PROFILE_RE = re.compile(r'^[A-Z0-9]{3,5}_(NEUTRAL|SWR|EZY|DLH|REGA|RYR|EWG|BAW|AFR|WZZ|SWISS|EASYJET|LUFTHANSA|HELVETIC|PILATUS|LUFTWAFFE)$')
@@ -207,9 +207,8 @@ RADAR = {'center_px': [522, 230], 'px_per_km': 10, 'rings_km': [10, 20, 30]}
 
 
 def add_bitmaps(s: dict) -> dict:
-    """Ergänzt beim nächsten Flugzeug die Adressen der fertigen Pixelbilder."""
-    n = s['nearest']
-    if n:
+    """Ergänzt beim nächsten und beim angetippten Flugzeug die Adressen der fertigen Pixelbilder."""
+    for n in filter(None, (s['nearest'], s.get('selected'))):
         img = n['img']
         n['img_bin'] = re.sub(r'^/api/v1/(img|livery)/([^.?]+)\.(\w+)',
                               lambda m: f'/api/v1/bitmap/{m[1]}/{m[2]}.bin' if m[1] == 'img'

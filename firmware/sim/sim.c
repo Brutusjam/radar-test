@@ -82,7 +82,7 @@ static void model_tests(const char *state, size_t len)
     fr_fmt_km(b, sizeof b, 9.97f); CHECK(!strcmp(b, "10"));
     fr_fmt_dur(b, sizeof b, 65); CHECK(!strcmp(b, "ca. 1 h 05 min"));
     fr_fmt_dur(b, sizeof b, -1); CHECK(!strcmp(b, "–"));
-    CHECK(fr_alt_color(true, 0) == 0x4caf50 && fr_alt_color(true, 20000) == 0xec407a && fr_alt_color(false, 0) == 0x9aa6b2);
+    CHECK(fr_alt_color(true, 0) == 0x5ee278 && fr_alt_color(true, 20000) == 0xff68a0 && fr_alt_color(false, 0) == 0xdfe7ed);
     CHECK(fr_in_window("03:00", "00:00", "06:00") && !fr_in_window("06:00", "00:00", "06:00"));
     CHECK(fr_in_window("23:30", "22:00", "06:00") && fr_in_window("01:00", "22:00", "06:00") && !fr_in_window("12:00", "22:00", "06:00"));
     // abgeschnittene und kaputte Antworten dürfen nicht abstürzen und nicht als gültig gelten
@@ -130,6 +130,52 @@ int main(int argc, char **argv)
     st.view_nearest = false;
     ui_set_state(&st);
     shot("02_radar");
+
+    // Flugzeug antippen: Ring bis zur Antwort, dann seine Einzelheiten
+    int k = 0;
+    char sel[12];
+    while (k < st.n && strcmp(st.contacts[k].cs, "EDW262")) k++;
+    CHECK(k < st.n && strcmp(st.contacts[k].id, st.nearest.id));
+    ui_test_tap_at(886 + 20, 252 - 20);
+    ui_selection(sel);
+    CHECK(!strcmp(sel, st.contacts[k].id) && !ui_test_detail());
+    shot("02b_radar_angetippt");
+    static fr_state_t s3;
+    s3 = st;
+    ui_set_state(&s3);                         // Antwort auf eine ältere Frage ändert nichts
+    ui_selection(sel);
+    CHECK(sel[0] && !ui_test_detail());
+    s3.has_selected = true;
+    s3.selected = st.nearest;
+    strcpy(s3.asked, sel);
+    strcpy(s3.selected.id, sel);
+    strcpy(s3.selected.cs, "EDW262");
+    ui_set_state(&s3);
+    CHECK(ui_test_detail());
+    ui_test_tap_at(500, 300);                  // zurück zum Radar
+    ui_selection(sel);
+    CHECK(!sel[0] && !ui_test_detail());
+    run(300);
+    ui_test_tap_at(950, 252);                  // Schild
+    ui_selection(sel);
+    CHECK(!strcmp(sel, st.contacts[k].id) && ui_test_detail());
+    s3.has_selected = false;                   // aus der Reichweite: wieder Automatik, hier das Radar
+    ui_set_state(&s3);
+    ui_selection(sel);
+    CHECK(!sel[0] && !ui_test_detail());
+    run(300);
+    ui_test_tap_at(300, 571);                  // Fusszeile: das nächste
+    ui_selection(sel);
+    CHECK(!sel[0] && ui_test_detail());
+    ui_test_tap();
+    ui_set_state(&st);
+    run(300);
+    ui_test_tap_at(906, 232);                  // ohne Antwort gibt die Anzeige nach manual_view_s auf
+    ms += (uint32_t)cfg.manual_view_s * 1000;
+    ui_set_state(&st);
+    ui_selection(sel);
+    CHECK(!sel[0] && !ui_test_detail());
+
     ui_test_tap();
     shot("03_detail_ohne_bild");
     CHECK(pic(UI_PIC_PROFILE, "profile.bin", st.nearest.img_url));

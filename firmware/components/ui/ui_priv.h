@@ -26,7 +26,11 @@ LV_FONT_DECLARE(fr_num24)
 #define C_INK 0x1d1d1b
 #define C_PAPER 0xf5f4ef
 #define C_RADAR 0x161c22
-#define C_PILL 0x0e1318
+#define C_MAP 0x344553         // Grund der Karte, bis das Bild da ist
+#define C_PILL 0x0c1a24
+#define C_RIM 0x0a141c         // dunkler Rand um Flugzeuge und Spuren, trennt sie vom Relief
+#define PILL_OPA 219
+#define C_SOFT 0xc4d3de        // Nebentext auf dunklen Schildern
 
 typedef struct {
     ui_platform_t plat;
@@ -37,6 +41,7 @@ typedef struct {
     double t_start;
     double offset;             // Serverzeit minus mono_s
     char msg[96];
+    char sel[12];              // angetipptes Flugzeug, leer ohne Auswahl
     lv_image_dsc_t pic[UI_PIC_COUNT];
     uint8_t *pic_mem[UI_PIC_COUNT];
     char pic_url[UI_PIC_COUNT][160];
@@ -51,6 +56,7 @@ void ui_show(lv_obj_t *o, bool on);
 void air_create(lv_obj_t *parent);
 void air_update(void);         // neuer Zustand
 void air_tick(bool offline);   // Flugzeuge weiterbewegen
+const char *air_hit(int x, int y);   // Kennung des Flugzeugs an dieser Stelle oder NULL
 
 void detail_create(lv_obj_t *parent);
 void detail_update(const fr_nearest_t *n);

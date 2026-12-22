@@ -134,32 +134,32 @@ def map_svg(m: dict, radar: dict, site_name: str) -> str:
                    f'paint-order="stroke">{escape(text)}</text>')
 
     path(m['cantons'], 'stroke="#9aa1a8" stroke-opacity="0.32" stroke-width="1"')
-    path(m['rivers'], 'stroke="#3f5364" stroke-width="1.6"')
-    path(m['lakes'], 'style="fill:#22303c;fill-rule:evenodd" stroke="#4a5f71" stroke-width="1"', True)
-    path(m['roads'], 'stroke="#a39c90" stroke-opacity="0.55" stroke-width="1.1"')
+    path(m['rivers'], 'stroke="#4f86a8" stroke-width="1.6"')
+    path(m['lakes'], 'style="fill:#1f4a68;fill-rule:evenodd" stroke="#5d8aa8" stroke-width="1"', True)
+    path(m['roads'], 'stroke="#94a3ae" stroke-opacity="0.6" stroke-width="1.1"')
     path(m['highway'], 'stroke="#15181b" stroke-opacity="0.7" stroke-width="4"')
-    path(m['highway'], 'stroke="#b5aa97" stroke-width="1.7"')
+    path(m['highway'], 'stroke="#b4c0c9" stroke-width="1.6"')
     path(m['border'], 'stroke="#0d1013" stroke-opacity="0.55" stroke-width="4"', True)
     path(m['border'], 'stroke="#dfe3e7" stroke-opacity="0.85" stroke-width="1.5"', True)
     for r in m['regions']:
         x, y = px(r['xy'])
         out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="11" font-weight="600" letter-spacing="3" '
-                   f'text-anchor="middle" fill="#959da5" stroke="#14181c" stroke-width="3" paint-order="stroke">{escape(r["name"])}</text>')
+                   f'text-anchor="middle" fill="#b3c0ca" stroke="#14181c" stroke-width="3" paint-order="stroke">{escape(r["name"])}</text>')
     for r in radar['rings_km']:
-        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k}" fill="none" stroke="#fff" stroke-opacity="0.4" '
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * k}" fill="none" stroke="#fff" stroke-opacity="0.65" '
                    f'stroke-dasharray="3 5"/>')
         out.append(f'<text x="{cx + r * k * 0.7071 + 4:.1f}" y="{cy - r * k * 0.7071 - 4:.1f}" font-size="11" '
                    f'fill="#c3c9cf" stroke="#11171c" stroke-width="3" paint-order="stroke">{r} km</text>')
     for p in m['peaks']:
         x, y = px(p['xy'])
         out.append(f'<path d="M{x:.1f} {y - 6:.1f}L{x + 5:.1f} {y + 3:.1f}L{x - 5:.1f} {y + 3:.1f}Z" fill="#c3c9cf" stroke="#11171c" stroke-width="1"/>')
-        halo(f"{p['name']} {p['h']}", x + 8, y + 3, '#b4bbc2', 10.5)
+        halo(f"{p['name']} {p['h']}", x + 8, y + 3, '#d3dce3', 10.5)
     for p in m['passes']:
         x, y = px(p['xy'])
         end = p.get('anchor') == 'end'
         out.append(f'<rect x="-3" y="-3" width="6" height="6" fill="#c9b48f" stroke="#11171c" stroke-width="1" '
                    f'transform="translate({x:.1f} {y:.1f}) rotate(45)"/>')
-        halo(p['name'], x - 8 if end else x + 11, y + 4, '#c4b596', 10.5, 'end' if end else 'start')
+        halo(p['name'], x - 8 if end else x + 11, y + 4, '#dccfae', 10.5, 'end' if end else 'start')
     for t in m['towns']:
         x, y = px(t['xy'])
         end = t.get('anchor') == 'end'

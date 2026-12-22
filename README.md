@@ -24,7 +24,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | H125 ohne Vorlage zeichnen | `tools/kleinflugzeuge.py` |
 | Firmware des Displays | `firmware/` |
 
-Die Karte ist ein graues Relief mit Kantonsgrenzen, Seen, Flüssen und Strassen. `tools/karte.py` erzeugt sie aus offenen Daten des Bundes (© swisstopo, BAFU, ASTRA) und legt sie als `app/static/relief.jpg` und `app/static/map_uri.json` ab. Browser und Display bekommen dasselbe fertige Bild von `/api/v1/bitmap/map`.
+Die Karte ist ein schieferblaues Relief mit Kantonsgrenzen, Seen, Flüssen und Strassen. `tools/karte.py` erzeugt sie aus offenen Daten des Bundes (© swisstopo, BAFU, ASTRA) und legt sie als `app/static/relief.jpg` und `app/static/map_uri.json` ab. Browser und Display bekommen dasselbe fertige Bild von `/api/v1/bitmap/map`.
 
 Die Firmware für das Display liegt in [firmware/](firmware/README.md).
 
@@ -33,7 +33,7 @@ Die Firmware für das Display liegt in [firmware/](firmware/README.md).
 | Endpunkt | Zweck |
 |---|---|
 | `GET /preview` | Vorschau im Browser, mit Umschaltern für Ansicht, Nacht und Datenquelle |
-| `GET /api/v1/state` | Kontakte, nächstes Flugzeug, empfohlene Ansicht. `?source=demo` erzwingt Demo-Daten |
+| `GET /api/v1/state` | Kontakte, nächstes Flugzeug, empfohlene Ansicht. `?source=demo` erzwingt Demo-Daten, `?sel=<id>` liefert unter `selected` die Einzelheiten eines angetippten Flugzeugs |
 | `GET /api/v1/img/<TYP>_<FARBE>.svg?reg=HB-JCA` | Profilbild, Registrierung auf dem Rumpf |
 | `GET /api/v1/config` | Schwellen, Nachtzeiten, Radar-Massstab |
 | `GET /api/v1/stats` | Gesehene Kombinationen aus Airline und Typ, mit der Livery-Stufe, die heute greift |

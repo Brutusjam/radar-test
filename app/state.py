@@ -17,6 +17,8 @@ TRAIL_S = 120               # Flugspur der letzten 2 Minuten
 STALE_POS_S = 60            # Positionen, die älter sind, werden verworfen
 ENRICH_KM = 30              # Routen und Flugzeugdaten für nahe Flugzeuge vorladen
 ENRICH_WAIT_S = 4           # so lange wartet ein Abruf höchstens auf diese Zusatzdaten
+SELECT_WAIT_S = 1.5         # so lange wartet eine Antwort auf Route und Typ des angetippten Flugzeugs
+SELECT_KEEP_S = 30          # so lange nach der letzten Anfrage bleiben dessen Zusatzdaten geladen
 FIRST_WAIT_S = 5            # so lange wartet die allererste Antwort auf Positionen
 IDLE_STOP_S = 300           # ohne Anfragen endet der Hintergrundabruf (ausser mit always=True)
 MAX_BACKOFF_S = 120         # grösster Abstand der Abrufe, wenn die Quelle ausfällt
@@ -137,6 +139,7 @@ class Tracker:
         self.view = 'radar'
         self.view_since = 0.0
         self.focus: str | None = None
+        self.selected: dict[str, float] = {}                  # angetippte Flugzeuge -> letzte Anfrage
         self.combos: dict[str, set] = collections.defaultdict(set)   # Airline_Typ -> gesehene Flugzeuge
         self.store = store
         for combo, hx in (store.combos(site_id) if store else ()):
@@ -200,13 +203,15 @@ class Tracker:
             await asyncio.wait(tasks, timeout=wait)
 
     def _wanted(self) -> list[tuple[str, str]]:
-        """Zusatzdaten für alle nahen Flugzeuge und das nächste in der Luft."""
+        """Zusatzdaten für alle nahen und angetippten Flugzeuge und das nächste in der Luft."""
         c, near, first = self.cfg, [], None
+        old = time.time() - SELECT_KEEP_S
+        self.selected = {k: t for k, t in self.selected.items() if t > old}
         for a in self.raw:
             if not self._usable(a):
                 continue
             d = math.hypot(*geo.xy_km(c['lat'], c['lon'], a['lat'], a['lon']))
-            if d < ENRICH_KM:
+            if d < ENRICH_KM or a['hex'] in self.selected:
                 near.append(a)
             if a.get('alt_baro') != 'ground' and (first is None or d < first[0]):
                 first = (d, a)
@@ -272,7 +277,8 @@ class Tracker:
                 del self.known[k]
             await self._enrich(want, ENRICH_WAIT_S)
 
-    async def state(self) -> dict:
+    async def state(self, sel: str | None = None) -> dict:
+        """sel: Kennung (id) eines angetippten Flugzeugs, dessen Einzelheiten unter «selected» mitkommen."""
         if self.running:
             self.t_request = time.time()
             if not self._fresh.is_set():
@@ -316,6 +322,11 @@ class Tracker:
 
         nearest = airborne[0] if airborne else None
         detail = await self._detail(nearest, now) if nearest else None
+        pick = next((k for k in contacts if k['id'] == sel), None) if sel else None
+        chosen = None
+        if pick:
+            self.selected[sel] = now
+            chosen = detail if pick is nearest else await self._detail(pick, now, SELECT_WAIT_S)
 
         # Empfohlene Ansicht mit Mindest-Haltezeit
         if nearest and nearest['dist_km'] <= c['near_km']:
@@ -340,16 +351,17 @@ class Tracker:
             'view': self.view, 'night': night,
             'brightness': c['night_brightness'] if night else c['day_brightness'],
             'count': len(contacts), 'contacts': contacts, 'nearest': detail,
+            'selected': chosen,
         }
 
-    async def _detail(self, k: dict, now: float) -> dict:
+    async def _detail(self, k: dict, now: float, wait: float = 0) -> dict:
         c = self.cfg
         a = k['_raw']
         al = names.airline_icao(k['cs'])
         kr, ka = ('route', k['cs']), ('aircraft', k['id'])
         missing = [q for q in ([kr] if al else []) + [ka] if q not in self.known]
         if missing:
-            await self._enrich(missing, 0 if self.running else ENRICH_WAIT_S)
+            await self._enrich(missing, wait if self.running else ENRICH_WAIT_S)
         legs = self.known.get(kr) if al else None
         info = self.known.get(ka) or {}
         typ = k['type'] or info.get('type_icao')
