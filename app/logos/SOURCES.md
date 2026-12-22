@@ -29,12 +29,12 @@ Der Schriftzug für die Lufthansa-Livery (`tools/lufthansa-schriftzug.svg`) stam
 | EWG.svg |  | [Eurowings Logo 2026.svg](https://commons.wikimedia.org/wiki/File:Eurowings_Logo_2026.svg) | Public domain |
 | EZY.svg | EZS, EJU | [EasyJet logo.svg](https://commons.wikimedia.org/wiki/File:EasyJet_logo.svg) | Public domain |
 | FIN.svg |  | [Finnair F emblem.svg](https://commons.wikimedia.org/wiki/File:Finnair_F_emblem.svg) | Public domain |
-| HBN.svg |  | [Helvetic Logo 2019 red.svg](https://commons.wikimedia.org/wiki/File:Helvetic_Logo_2019_red.svg) | Public domain |
 | IBE.svg |  | [Logotipo de Iberia.svg](https://commons.wikimedia.org/wiki/File:Logotipo_de_Iberia.svg) | Public domain |
 | ITY.svg |  | [ITA Airways Logo.svg](https://commons.wikimedia.org/wiki/File:ITA_Airways_Logo.svg) | Public domain |
 | KLM.svg |  | [KLM logo.svg](https://commons.wikimedia.org/wiki/File:KLM_logo.svg) | Public domain |
 | LOT.svg |  | [LOT Polish Airlines wordmark.svg](https://commons.wikimedia.org/wiki/File:LOT_Polish_Airlines_wordmark.svg) | Public domain |
 | MSR.svg |  | [Egyptair-Logo-2010.svg](https://commons.wikimedia.org/wiki/File:Egyptair-Logo-2010.svg) | Public domain |
+| OAW.svg |  | [Helvetic Logo 2019 red.svg](https://commons.wikimedia.org/wiki/File:Helvetic_Logo_2019_red.svg) | Public domain |
 | PGT.svg |  | [Pegasus Airlines logo.svg](https://commons.wikimedia.org/wiki/File:Pegasus_Airlines_logo.svg) | Public domain |
 | PILATUS.svg |  | [Pilatus Aircraft logo.svg](https://commons.wikimedia.org/wiki/File:Pilatus_Aircraft_logo.svg) | Public domain |
 | QTR.svg |  | [Qatar Airways logo.svg](https://commons.wikimedia.org/wiki/File:Qatar_Airways_logo.svg) | Public domain |

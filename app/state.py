@@ -20,6 +20,8 @@ ENRICH_WAIT_S = 4           # so lange wartet ein Abruf höchstens auf diese Zus
 FIRST_WAIT_S = 5            # so lange wartet die allererste Antwort auf Positionen
 IDLE_STOP_S = 300           # ohne Anfragen endet der Hintergrundabruf (ausser mit always=True)
 MAX_BACKOFF_S = 120         # grösster Abstand der Abrufe, wenn die Quelle ausfällt
+NEAR_ORIGIN_KM = 80         # näher am Start oder Ziel wird die Flugrichtung nicht geprüft
+NEAR_DEST_KM = 150
 HERE = Path(__file__).parent
 LIVERY_DIR = HERE / 'liveries'
 PROFILE_DIR = HERE / 'profiles'
@@ -60,6 +62,24 @@ def trend(ac: dict) -> str:
         if r <= -300:
             return 'sinkt'
     return 'reiseflug'
+
+
+def route_fits(rt: dict, ac: dict) -> bool:
+    """Passt eine Strecke zu Position und Kurs des Flugzeugs?"""
+    o, de = rt.get('origin') or {}, rt.get('destination') or {}
+    if not all(isinstance(v, (int, float)) for v in (o.get('lat'), o.get('lon'), de.get('lat'), de.get('lon'))):
+        return False
+    total = geo.dist_km(o['lat'], o['lon'], de['lat'], de['lon'])
+    xt, at = geo.cross_track_km(o['lat'], o['lon'], de['lat'], de['lon'], ac['lat'], ac['lon'])
+    if xt > max(150.0, 0.15 * total) or not -60 <= at <= total + 60:
+        return False
+    trk = ac.get('track')
+    # Nahe an Start und Ziel sagt der Kurs nichts aus (Abflugroute, Warteschleife, Anflug)
+    if (not isinstance(trk, (int, float)) or geo.dist_km(o['lat'], o['lon'], ac['lat'], ac['lon']) < NEAR_ORIGIN_KM
+            or geo.dist_km(ac['lat'], ac['lon'], de['lat'], de['lon']) < NEAR_DEST_KM):
+        return True
+    brg = geo.bearing_deg(ac['lat'], ac['lon'], de['lat'], de['lon'])
+    return abs((trk - brg + 180) % 360 - 180) <= 90
 
 
 def resolve_img(reg: str | None, airline: str | None, typ: str | None) -> dict | None:
@@ -330,7 +350,7 @@ class Tracker:
         missing = [q for q in ([kr] if al else []) + [ka] if q not in self.known]
         if missing:
             await self._enrich(missing, 0 if self.running else ENRICH_WAIT_S)
-        rt = self.known.get(kr) if al else None
+        legs = self.known.get(kr) if al else None
         info = self.known.get(ka) or {}
         typ = k['type'] or info.get('type_icao')
         reg = k['reg'] or info.get('reg')
@@ -348,16 +368,14 @@ class Tracker:
         }
         if al and kr not in self.known:
             d['route_note'] = 'Route wird gesucht'
-        if rt and rt.get('origin') and rt.get('destination'):
-            o, de = rt['origin'], rt['destination']
-            ok = all(isinstance(v, (int, float)) for v in (o.get('lat'), o.get('lon'), de.get('lat'), de.get('lon')))
-            if ok:
-                total = geo.dist_km(o['lat'], o['lon'], de['lat'], de['lon'])
-                xt, at = geo.cross_track_km(o['lat'], o['lon'], de['lat'], de['lon'], a['lat'], a['lon'])
-                ok = xt <= max(150.0, 0.15 * total) and -60 <= at <= total + 60
-                if not ok:
-                    d['route_note'] = 'Route unplausibel, ausgeblendet'
-            if ok:
+        if legs:
+            rt = next((r for r in legs if route_fits(r, a)), None)
+            if not rt:
+                d['route_note'] = 'Route unplausibel, ausgeblendet'
+                if hasattr(self.src, 'route_rejected'):
+                    self.src.route_rejected(k['cs'])
+            else:
+                o, de = rt['origin'], rt['destination']
                 d['kind'] = 'route'
                 fl = rt.get('flight') or ''
                 iata = ((rt.get('airline') or {}).get('iata') or '').upper()
@@ -376,13 +394,16 @@ class Tracker:
                 d['progress'] = round(el / (el + rem), 3)
                 d['dep_clock'] = fmt_hm(now - el * 60)
                 d['arr_clock'] = fmt_hm(now + rem * 60)
-        if not d['airline'] and d['kind'] == 'noroute':
+        if not d['airline']:
             d['airline'] = info.get('owner')
         # Logo-Code statt nur Rufzeichen-Airline: so bekommt auch ein Rega-Heli ohne SAZ-Rufzeichen seine Farben
-        lc = names.logo_code(al, info.get('owner'))
+        lc = names.logo_code(al, info.get('owner'), typ)
         d['img'] = resolve_img(reg, lc, typ)
+        op = names.operator_icao(al, info.get('owner'), typ)
+        if op:      # Helvetic im Auftrag von Swiss: gezeigt wird, wer fliegt
+            d['airline'] = info.get('owner') or names.AIRLINE_SHORT[op]
         full = d['airline']
-        d['airline_short'] = names.AIRLINE_SHORT.get(al or '', full) if d['kind'] == 'route' else full
+        d['airline_short'] = names.AIRLINE_SHORT.get(op or al or '', full) if d['kind'] == 'route' else full
         # Logo auch ohne Route, sobald Airline oder ein bekannter Halter (Rega, Pilatus-Werkflug) feststeht
         d['logo'] = f'/api/v1/logo/{lc}.svg' if lc else None
         return d
@@ -392,7 +413,7 @@ class Tracker:
         out = []
         for combo, hexes in self.combos.items():
             al, typ = combo.split('_', 1)
-            img = resolve_img(None, None if al == '---' else names.logo_code(al, None), typ)
+            img = resolve_img(None, None if al == '---' else names.logo_code(al, None, typ), typ)
             out.append({'combo': combo, 'aircraft': len(hexes), 'stage': img['stage'] if img else None})
         out.sort(key=lambda r: -r['aircraft'])
         return out

@@ -138,12 +138,14 @@ SCHEME_BY_AIRLINE = {
     'SWR': 'SWR', 'AUA': 'SWR',
     'EZY': 'EZY', 'EJU': 'EZY', 'EZS': 'EZY',
     'DLH': 'DLH', 'CLH': 'DLH',
+    'OAW': 'SWR',
     'SAZ': 'REGA',  # nur für die H145 gezeichnet
 }
 # Ganze Bemalung mit Schriftzug und Heckmotiv (Stufe 2, tools/liveries.py). Fehlt sie für einen Typ, gelten die einfachen Farben.
 LIVERY_BY_AIRLINE = {
     'SWR': 'SWISS', 'EZY': 'EASYJET', 'EJU': 'EASYJET', 'EZS': 'EASYJET', 'DLH': 'LUFTHANSA', 'CLH': 'LUFTHANSA',
     'RYR': 'RYR', 'EWG': 'EWG', 'BAW': 'BAW', 'AFR': 'AFR', 'WZZ': 'WZZ',
+    'OAW': 'HELVETIC',
 }
 # Weitere Rufzeichen derselben Airline: gleiches Logo, gleiche Bemalung
 AIRLINE_ALIAS = {
@@ -173,7 +175,7 @@ AIRLINE_SHORT = {
     'EWG': 'Eurowings', 'CFG': 'Condor', 'TUI': 'TUI', 'TOM': 'TUI', 'DLA': 'Air Dolomiti', 'AEE': 'Aegean',
     'CTN': 'Croatia Airlines', 'ASL': 'Air Serbia', 'MSR': 'EgyptAir', 'SVA': 'Saudia', 'UAL': 'United',
     'DAL': 'Delta', 'AAL': 'American', 'ACA': 'Air Canada', 'SIA': 'Singapore Airlines', 'CPA': 'Cathay Pacific',
-    'HBN': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon', 'SAZ': 'Rega', 'RGA': 'Rega',
+    'OAW': 'Helvetic', 'GES': 'Gestair', 'CXI': 'Corendon', 'SAZ': 'Rega', 'RGA': 'Rega',
 }
 
 # Halter (registered_owner aus adsbdb), an denen sich Flüge ohne Airline-Rufzeichen erkennen lassen
@@ -184,8 +186,24 @@ OWNER_LOGO = (
 )
 
 
-def logo_code(airline: str | None, owner: str | None) -> str | None:
-    """Welches Logo gezeigt wird: die Airline aus dem Rufzeichen, sonst ein bekannter Halter (Rega, Pilatus-Werkflug)."""
+# Airlines, die mit eigener Bemalung unter fremdem Rufzeichen fliegen (Helvetic als SWR…): der Halter geht vor
+OPERATOR_BY_OWNER = {'helvetic airways': 'OAW'}
+# Solange der Halter unbekannt ist: Swiss selbst hat keine dieser Embraer, sie gehören alle Helvetic
+OPERATOR_BY_TYPE = {('SWR', 'E190'): 'OAW', ('SWR', 'E290'): 'OAW', ('SWR', 'E295'): 'OAW'}
+
+
+def operator_icao(airline: str | None, owner: str | None, typ: str | None = None) -> str | None:
+    """Welche Airline wirklich fliegt, wenn das nicht die aus dem Rufzeichen ist."""
+    if owner:
+        return next((code for k, code in OPERATOR_BY_OWNER.items() if k in owner.lower()), None)
+    return OPERATOR_BY_TYPE.get((airline, typ))
+
+
+def logo_code(airline: str | None, owner: str | None, typ: str | None = None) -> str | None:
+    """Welches Logo gezeigt wird: die ausführende Airline, die aus dem Rufzeichen oder ein bekannter Halter (Rega, Pilatus)."""
+    op = operator_icao(airline, owner, typ)
+    if op:
+        return op
     if airline:
         return AIRLINE_ALIAS.get(airline, airline)
     o = (owner or '').lower()

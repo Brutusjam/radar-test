@@ -33,6 +33,7 @@ FLEET = {
     'WZZ': ('A320', 'A320N', 'A321', 'A21N'),
     'SWISS': ('BCS1', 'A223', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B77W', 'E195'),
     'EASYJET': ('A319', 'A320', 'A320N', 'A21N'),
+    'HELVETIC': ('E190', 'E290', 'E295'),
     'LUFTHANSA': ('A319', 'A320', 'A320N', 'A321', 'A21N', 'A333', 'A359', 'B789'),
 }
 
@@ -469,7 +470,24 @@ def lufthansa(p: Profile) -> dict:
     }
 
 
-DRAW = {'SWISS': swiss, 'EASYJET': easyjet, 'LUFTHANSA': lufthansa, 'RYR': ryanair, 'EWG': eurowings_livery, 'BAW': british_airways, 'AFR': air_france, 'WZZ': wizz_air}
+def helvetic(p: Profile) -> dict:
+    red, dark = '#e4002b', '#2b2b2d'
+    word = silhouette('OAW')                 # mit dem kleinen «airways» unter dem Schriftzug
+    x, y = p.at_fin(0.53, 0.42)
+    a = abs(p.tip - p.root) * 0.18           # halbe Kreuzbreite, Balken im Verhältnis 7:6 wie im Wappen
+    b = a * 0.3
+    cross = (f'M{x - b:.3f} {y - a:.3f}H{x + b:.3f}V{y - b:.3f}H{x + a:.3f}V{y + b:.3f}H{x + b:.3f}V{y + a:.3f}'
+             f'H{x - b:.3f}V{y + b:.3f}H{x - a:.3f}V{y - b:.3f}H{x - b:.3f}Z')
+    return {
+        'fin_base': red, 'engine': '#ffffff', 'reg': dark, 'reg_at': (0.66, p.win_bot + 0.14),
+        # das Rot läuft vom Leitwerk schräg nach vorne unter den Bauch
+        'body': p.shape([(0.70, BELLY), (0.78, 0.92, 0.83, 0.55, 0.865, -0.08), (1.02, -0.08), (1.02, BELLY)], red),
+        'titles': p.place(f'<path d="{word}" fill="{dark}" fill-rule="evenodd"/>', ink_box([word]), p.win_s, 0.05, 0.62),
+        'fin': f'<path d="{cross}" fill="#ffffff"/>',
+    }
+
+
+DRAW = {'HELVETIC': helvetic, 'SWISS': swiss, 'EASYJET': easyjet, 'LUFTHANSA': lufthansa, 'RYR': ryanair, 'EWG': eurowings_livery, 'BAW': british_airways, 'AFR': air_france, 'WZZ': wizz_air}
 
 
 def draw(code: str) -> str:

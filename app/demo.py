@@ -98,7 +98,7 @@ class DemoSource:
             })
         return out, now
 
-    async def route(self, cs: str) -> dict | None:
+    async def route(self, cs: str) -> list[dict]:
         for t in self.tracks.values():
             if t['cs'] == cs and t['rt']:
                 o, d, fl = t['rt']
@@ -107,9 +107,9 @@ class DemoSource:
                 def ap(code):
                     la, lo, mun = AIRPORTS[code]
                     return {'iata': code, 'icao': None, 'name': None, 'municipality': mun, 'lat': la, 'lon': lo}
-                return {'flight': fl, 'airline': {'name': ai[0], 'icao': cs[:3], 'iata': ai[1]} if ai else None,
-                        'origin': ap(o), 'destination': ap(d)}
-        return None
+                return [{'flight': fl, 'airline': {'name': ai[0], 'icao': cs[:3], 'iata': ai[1]} if ai else None,
+                        'origin': ap(o), 'destination': ap(d)}]
+        return []
 
     async def aircraft(self, hex_id: str) -> dict | None:
         t = self.tracks.get(hex_id)

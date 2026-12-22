@@ -11,7 +11,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Pixelbilder für das Display (Karte, Profile, Logos) | `app/render.py` |
 | SQLite-Speicher, Geräteschlüssel | `app/store.py`, `app/devices.py` |
 | Firmware für die Displays anbieten | `app/firmware.py` |
-| Datenquellen adsb.fi und adsb.lol (Reserve), adsbdb, aviationweather.gov | `app/sources.py` |
+| Datenquellen: Positionen von adsb.fi und adsb.lol (Reserve), Routen von adsb.lol und adsbdb, QNH von aviationweather.gov | `app/sources.py` |
 | Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
 | 30 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
@@ -81,7 +81,7 @@ Einmalig einrichten:
 ## Was getestet werden soll
 
 - Stimmen Höhe, Geschwindigkeit, Distanz und Richtung mit Flightradar24 überein? Höhe auf ± 30 m.
-- Wie oft fehlen Routen bei adsbdb, wie oft sind sie falsch?
+- Wie oft fehlen Routen bei adsb.lol und adsbdb, wie oft sind sie falsch?
 - Wie gut treffen die geschätzten Zeiten?
 - Wie oft wechselt die Ansicht, und ist die Schwelle von 15 km richtig?
 - Welche Kombinationen aus Airline und Typ kommen über Erstfeld am häufigsten vor (`/api/v1/stats`)?

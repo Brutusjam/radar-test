@@ -103,6 +103,8 @@ def test_live_source_parsing():
 
     def handler(req: httpx.Request):
         u = str(req.url)
+        if 'vrs-standing-data' in u:
+            return httpx.Response(404)
         if 'adsb.lol' in u:
             return httpx.Response(200, json={'now': 1765372800000, 'ac': [
                 {'hex': '4b1a01', 'flight': 'SWR1730 ', 'r': 'HB-JCA', 't': 'BCS3', 'category': 'A3',
@@ -247,3 +249,101 @@ def test_neue_profile():
     assert state.resolve_img('A54-001', None, 'PC21')['stage'] == 5
     assert state.resolve_img('N412PC', None, 'PC12')['stage'] == 5
     assert state.resolve_img('HB-FXA', 'ALE', 'PC12')['stage'] == 5
+
+
+def _ap(iata, icao, lat, lon):
+    return {'iata': iata, 'icao': icao, 'location': iata, 'lat': lat, 'lon': lon}
+
+
+ZRH, MUC = _ap('ZRH', 'LSZH', 47.4647, 8.5492), _ap('MUC', 'EDDM', 48.3538, 11.7861)
+MXP, CPH = _ap('MXP', 'LIMC', 45.6306, 8.7281), _ap('CPH', 'EKCH', 55.6179, 12.656)
+MAN, FRA = _ap('MAN', 'EGCC', 53.3537, -2.275), _ap('FRA', 'EDDF', 50.0333, 8.5706)
+
+
+def test_route_fits_richtung():
+    ac = {'lat': ERST[0], 'lon': ERST[1], 'track': 190}
+    assert state.route_fits({'origin': CPH, 'destination': MXP}, ac)
+    assert not state.route_fits({'origin': MXP, 'destination': CPH}, ac)
+    assert state.route_fits({'origin': MXP, 'destination': CPH}, {**ac, 'track': None})   # ohne Kurs nur die Lage
+    assert state.route_fits({'origin': ZRH, 'destination': MUC}, {**ac, 'track': 250})    # kurz nach dem Start
+    assert not state.route_fits({'origin': MAN, 'destination': FRA}, ac)
+    assert not state.route_fits({'origin': None, 'destination': FRA}, ac)
+
+
+def _route_source(stops, db):
+    """LiveSource mit nachgebildeten Routen: stops von adsb.lol, db = (Flugnummer, Start, Ziel) von adsbdb."""
+    import httpx
+    from app.sources import LiveSource
+    calls = []
+
+    def handler(req):
+        u = str(req.url)
+        calls.append(u)
+        if 'vrs-standing-data' in u and stops:
+            return httpx.Response(200, json={'_airports': stops})
+        if 'adsbdb' in u and db:
+            def ap(a):
+                return {'iata_code': a['iata'], 'icao_code': a['icao'], 'latitude': a['lat'], 'longitude': a['lon']}
+            return httpx.Response(200, json={'response': {'flightroute': {
+                'callsign_iata': db[0], 'airline': {'name': 'Lufthansa', 'icao': 'DLH', 'iata': 'LH'},
+                'origin': ap(db[1]), 'destination': ap(db[2])}}})
+        return httpx.Response(404)
+    src = LiveSource()
+    src.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return src, calls
+
+
+def _pairs(legs):
+    return [(r['origin']['iata'], r['destination']['iata'], r['flight']) for r in legs]
+
+
+def test_route_quellen():
+    # verschiedene Strecken: adsb.lol zuerst, ohne die Flugnummer der anderen Strecke, aber mit Airline
+    src, calls = _route_source([ZRH, MUC], ('LH1', MAN, FRA))
+    legs = asyncio.run(src.route('DLH8EK'))
+    assert _pairs(legs) == [('ZRH', 'MUC', None), ('MAN', 'FRA', 'LH1')] and legs[0]['airline']['iata'] == 'LH'
+    assert any(u.endswith('/routes/DL/DLH8EK.json') for u in calls)
+    # gleiche Strecke: nur einmal, mit Flugnummer
+    assert _pairs(asyncio.run(_route_source([ZRH, MUC], ('LH1', ZRH, MUC))[0].route('DLH8EK'))) == [('ZRH', 'MUC', 'LH1')]
+    # nur eine der Quellen, Zwischenlandung, gar keine
+    assert _pairs(asyncio.run(_route_source(None, ('LH1', ZRH, MUC))[0].route('DLH8EK'))) == [('ZRH', 'MUC', 'LH1')]
+    assert _pairs(asyncio.run(_route_source([MAN, ZRH, MUC], None)[0].route('DLH8EK'))) == [
+        ('MAN', 'ZRH', None), ('ZRH', 'MUC', None)]
+    assert asyncio.run(_route_source(None, None)[0].route('DLH8EK')) == []
+
+
+def test_route_unplausibel_frueher_neu():
+    import time
+    from app.sources import ROUTE_RETRY_S
+    src, calls = _route_source([MAN, FRA], ('LH1', MAN, FRA))
+    t = state.Tracker('erstfeld', src, 0)
+    k = {'id': '3c0000', 'cs': 'DLH8EK', 'type': 'A320', 'reg': None, 'heli': False, 'alt_m': 9000,
+         'trend': 'reiseflug', 'gs_kmh': 800, 'dist_km': 0.0, 'trk': 87,
+         '_raw': {'lat': ERST[0], 'lon': ERST[1], 'track': 87}}
+    d = asyncio.run(t._detail(k, 0))
+    assert d['kind'] == 'noroute' and d['route_note'] == 'Route unplausibel, ausgeblendet'
+    exp = [src.cache._d[(kind, 'DLH8EK')][0] for kind in ('stops', 'route')]
+    assert all(e <= time.time() + ROUTE_RETRY_S for e in exp)
+    asyncio.run(t._detail(k, 0))   # weitere Aufrufe schieben den Ablauf nicht hinaus
+    assert exp == [src.cache._d[(kind, 'DLH8EK')][0] for kind in ('stops', 'route')]
+
+
+def test_helvetic_fuer_swiss():
+    img = state.resolve_img('HB-AZL', names.logo_code('SWR', 'Helvetic Airways', 'E295'), 'E295')
+    assert img['stage'] == 2 and img['url'] == '/api/v1/img/E295_HELVETIC.svg?reg=HB-AZL'
+    assert names.logo_code('SWR', None, 'E290') == 'OAW'      # Halter noch nicht geladen
+    assert names.logo_code('OAW', None) == 'OAW'
+    assert names.logo_code('SWR', 'Swiss International Air Lines', 'BCS3') == 'SWR'
+    assert names.logo_code('SWR', None, 'A320') == 'SWR' and names.logo_code('AUA', None, 'E295') == 'AUA'
+    assert (state.HERE / 'logos' / 'OAW.svg').is_file()
+
+    # ganzer Flug wie SWR3KT: Route von adsb.lol, Name und Logo von Helvetic, Rufzeichen bleibt
+    src, _ = _route_source([MXP, ZRH], ('LX3KT', MAN, FRA))
+    t = state.Tracker('erstfeld', src, 0)
+    t.known[('aircraft', '4b0295')] = {'owner': 'Helvetic Airways', 'reg': 'HB-AZL', 'type_icao': 'E295'}
+    k = {'id': '4b0295', 'cs': 'SWR3KT', 'type': 'E295', 'reg': 'HB-AZL', 'heli': False, 'alt_m': 6020, 'trend': 'sinkt',
+         'gs_kmh': 699, 'dist_km': 23.0, 'trk': 353, '_raw': {'lat': 47.0, 'lon': 8.78, 'track': 353}}
+    d = asyncio.run(t._detail(k, 0))
+    assert (d['kind'], d['from']['iata'], d['to']['iata']) == ('route', 'MXP', 'ZRH')
+    assert d['airline'] == 'Helvetic Airways' and d['airline_short'] == 'Helvetic' and d['cs'] == 'SWR3KT'
+    assert d['logo'] == '/api/v1/logo/OAW.svg'

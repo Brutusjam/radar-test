@@ -1,4 +1,4 @@
-"""Datenquellen: adsb.fi und adsb.lol (Positionen), adsbdb (Routen, Flugzeuge), aviationweather.gov (QNH).
+"""Datenquellen: adsb.fi (Positionen), adsb.lol (Positionen, Routen), adsbdb (Routen, Flugzeuge), aviationweather.gov (QNH).
 
 Alle Quellen sind hier gekapselt. Fällt eine weg, wird nur diese Datei angepasst.
 """
@@ -37,6 +37,15 @@ class TTLCache:
         self._d[key] = (exp, value)
         if self.store and ttl >= PERSIST_TTL_S:
             self.store.cache_put(*key, value, exp)
+        self._trim()
+
+    def shorten(self, key, ttl: float):
+        """Lässt einen vorhandenen Eintrag spätestens in ttl Sekunden ablaufen."""
+        hit, value = self.get(key)
+        if hit and self._d[key][0] > time.time() + ttl:
+            self.put(key, value, ttl)
+
+    def _trim(self):
         if len(self._d) > 5000:  # einfache Begrenzung
             now = time.time()
             self._d = {k: v for k, v in self._d.items() if v[0] > now}
@@ -52,6 +61,32 @@ def _airport(a: dict | None) -> dict | None:
     return {
         'iata': a.get('iata_code'), 'icao': a.get('icao_code'), 'name': a.get('name'),
         'municipality': a.get('municipality'), 'lat': a.get('latitude'), 'lon': a.get('longitude'),
+    }
+
+
+ROUTE_RETRY_S = 6 * 3600   # unbekannte oder unpassende Routen nach dieser Zeit neu abfragen
+
+
+def _parse_stops(j: dict) -> list[dict] | None:
+    """Flughäfen einer Route von adsb.lol, der Reihe nach (bei Zwischenlandungen mehr als zwei)."""
+    out = [{
+        'iata': 'BSL' if a.get('iata') == 'EAP' else a.get('iata'), 'icao': a.get('icao'), 'name': a.get('name'),
+        'municipality': a.get('location'), 'lat': a.get('lat'), 'lon': a.get('lon'),
+    } for a in j.get('_airports') or []]
+    return out if len(out) >= 2 else None
+
+
+def _parse_adsbdb(j: dict) -> dict | None:
+    resp = j.get('response')
+    fr = resp.get('flightroute') if isinstance(resp, dict) else None
+    if not isinstance(fr, dict):
+        return None
+    al = fr.get('airline') or {}
+    return {
+        'flight': fr.get('callsign_iata') or fr.get('callsign'),
+        'airline': {'name': al.get('name'), 'icao': al.get('icao'), 'iata': al.get('iata')} if al else None,
+        'origin': _airport(fr.get('origin')),
+        'destination': _airport(fr.get('destination')),
     }
 
 
@@ -77,6 +112,8 @@ class LiveSource:
         ('adsb.fi', 'https://opendata.adsb.fi/api/v2/lat/{lat:.4f}/lon/{lon:.4f}/dist/{r}', 'aircraft'),
         ('adsb.lol', 'https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{r}', 'ac'),
     )
+    # Routen aus den VRS Standing Data: eine Datei pro Rufzeichen, ohne die Abrufgrenze der Positionen
+    STOPS = 'https://vrs-standing-data.adsb.lol/routes/{dir}/{cs}.json'
     ROUTE = 'https://api.adsbdb.com/v0/callsign/{cs}'
     AIRCRAFT = 'https://api.adsbdb.com/v0/aircraft/{hex}'
     METAR = 'https://aviationweather.gov/api/data/metar?ids={st}&format=json'
@@ -123,34 +160,51 @@ class LiveSource:
             return ac, now
         raise RuntimeError(' · '.join(errors))
 
-    async def route(self, cs: str) -> dict | None:
-        hit, v = self.cache.get(('route', cs))
+    async def _lookup(self, kind: str, cs: str, url: str, parse, ttl: float):
+        """Holt eine Antwort über den Zwischenspeicher. None = Quelle kennt das Rufzeichen nicht oder ist gestört."""
+        hit, v = self.cache.get((kind, cs))
         if hit:
             return v
         async with self.sem:
             try:
-                r = await self.http.get(self.ROUTE.format(cs=cs))
+                r = await self.http.get(url)
                 if r.status_code == 404:
-                    self.cache.put(('route', cs), None, 6 * 3600)
-                    return None
-                r.raise_for_status()
-                fr = (r.json().get('response') or {}).get('flightroute')
-            except (httpx.HTTPError, ValueError, AttributeError) as e:
-                log.warning('adsbdb route %s: %s', cs, e)
-                self.cache.put(('route', cs), None, 300)
+                    v = None
+                else:
+                    r.raise_for_status()
+                    v = parse(r.json())
+            except (httpx.HTTPError, ValueError, AttributeError, TypeError) as e:
+                log.warning('%s %s: %s', kind, cs, e)
+                self.cache.put((kind, cs), None, 300)
                 return None
-        if not isinstance(fr, dict):
-            self.cache.put(('route', cs), None, 6 * 3600)
-            return None
-        al = fr.get('airline') or {}
-        v = {
-            'flight': fr.get('callsign_iata') or fr.get('callsign'),
-            'airline': {'name': al.get('name'), 'icao': al.get('icao'), 'iata': al.get('iata')} if al else None,
-            'origin': _airport(fr.get('origin')),
-            'destination': _airport(fr.get('destination')),
-        }
-        self.cache.put(('route', cs), v, 7 * 86400)
+        self.cache.put((kind, cs), v, ttl if v else ROUTE_RETRY_S)
         return v
+
+    async def route(self, cs: str) -> list[dict]:
+        """Mögliche Teilstrecken zu einem Rufzeichen, die verlässlichere Quelle zuerst.
+
+        Die Strecken von adsb.lol stimmen öfter, Airline-Name und Flugnummer gibt es nur bei adsbdb.
+        """
+        stops, db = await asyncio.gather(
+            self._lookup('stops', cs, self.STOPS.format(dir=cs[:2], cs=cs), _parse_stops, 86400),
+            self._lookup('route', cs, self.ROUTE.format(cs=cs), _parse_adsbdb, 7 * 86400))
+        airline = db['airline'] if db else None
+        legs = [{'flight': None, 'airline': airline, 'origin': o, 'destination': d}
+                for o, d in zip(stops or [], (stops or [])[1:])]
+        if db and db['origin'] and db['destination']:
+            def pair(leg):
+                return leg['origin']['icao'], leg['destination']['icao']
+            same = [leg for leg in legs if pair(leg) == pair(db)]
+            for leg in same:   # nur dann gehört auch die Flugnummer von adsbdb zu dieser Strecke
+                leg['flight'] = db['flight']
+            if not same:
+                legs.append(db)
+        return legs
+
+    def route_rejected(self, cs: str):
+        """Keine Strecke passt zum Flug: bald neu abfragen statt erst nach Ablauf des Zwischenspeichers."""
+        for kind in ('stops', 'route'):
+            self.cache.shorten((kind, cs), ROUTE_RETRY_S)
 
     async def aircraft(self, hex_id: str) -> dict | None:
         hit, v = self.cache.get(('ac', hex_id))

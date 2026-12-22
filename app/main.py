@@ -150,7 +150,7 @@ async def state(site: str = 'erstfeld', source: str | None = None):
     return JSONResponse(add_bitmaps(await t.state()), headers={'Cache-Control': 'no-store'})
 
 
-PROFILE_RE = re.compile(r'^[A-Z0-9]{3,5}_(NEUTRAL|SWR|EZY|DLH|REGA|RYR|EWG|BAW|AFR|WZZ|SWISS|EASYJET|LUFTHANSA|PILATUS|LUFTWAFFE)$')
+PROFILE_RE = re.compile(r'^[A-Z0-9]{3,5}_(NEUTRAL|SWR|EZY|DLH|REGA|RYR|EWG|BAW|AFR|WZZ|SWISS|EASYJET|LUFTHANSA|HELVETIC|PILATUS|LUFTWAFFE)$')
 REG_RE = re.compile(r'^[A-Z0-9-]{2,10}$')
 _svg_cache: dict[str, str] = {}
 
