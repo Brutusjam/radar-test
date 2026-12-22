@@ -148,5 +148,50 @@
   "name": "Pilatus PC-21",
   "length": 11.232,
   "span": 9.108
+ },
+ "C152": {
+  "name": "Cessna 152",
+  "length": 7.34,
+  "span": 10.17
+ },
+ "C172": {
+  "name": "Cessna 172 Skyhawk",
+  "length": 8.28,
+  "span": 11.0
+ },
+ "C182": {
+  "name": "Cessna 182 Skylane",
+  "length": 8.84,
+  "span": 10.97
+ },
+ "P28A": {
+  "name": "Piper PA-28",
+  "length": 7.25,
+  "span": 10.67
+ },
+ "DV20": {
+  "name": "Diamond DV20 Katana",
+  "length": 7.17,
+  "span": 10.84
+ },
+ "DA40": {
+  "name": "Diamond DA40",
+  "length": 8.06,
+  "span": 11.94
+ },
+ "DA42": {
+  "name": "Diamond DA42 Twin Star",
+  "length": 8.56,
+  "span": 13.42
+ },
+ "SR22": {
+  "name": "Cirrus SR22",
+  "length": 7.92,
+  "span": 11.68
+ },
+ "DR40": {
+  "name": "Robin DR400",
+  "length": 6.96,
+  "span": 8.72
  }
 }

@@ -14,7 +14,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Datenquellen: Positionen von adsb.fi und adsb.lol (Reserve), Routen von adsb.lol und adsbdb, QNH von aviationweather.gov | `app/sources.py` |
 | Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
-| 30 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
+| 39 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
 | Browser-Vorschau | `app/static/` |
 | Karte erzeugen | `tools/karte.py` |
 | Liveries auf die Profile zeichnen | `tools/liveries.py` |
@@ -22,6 +22,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | PC-12 aus dem Modellbauplan von Pilatus (PDF, mit Werkslivery) | `tools/pc12_plan.py` |
 | PC-21 aus dem Modellbauplan von Pilatus (PDF, Seitenansicht als Rasterbild) | `tools/pc21_plan.py` |
 | H125 ohne Vorlage zeichnen | `tools/kleinflugzeuge.py` |
+| Privatflugzeuge (Cessna, Piper, Diamond, Cirrus, Robin) zeichnen | `tools/privatflugzeuge.py` |
 | Firmware des Displays | `firmware/` |
 
 Die Karte ist ein schieferblaues Relief mit Kantonsgrenzen, Seen, Flüssen und Strassen. `tools/karte.py` erzeugt sie aus offenen Daten des Bundes (© swisstopo, BAFU, ASTRA) und legt sie als `app/static/relief.jpg` und `app/static/map_uri.json` ab. Browser und Display bekommen dasselbe fertige Bild von `/api/v1/bitmap/map`.

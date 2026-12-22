@@ -26,8 +26,10 @@ TYPE_NAMES = {
     'GL7T': 'Bombardier Global 7500', 'CL35': 'Bombardier Challenger 350', 'CL60': 'Bombardier Challenger 600',
     'F2TH': 'Dassault Falcon 2000', 'FA7X': 'Dassault Falcon 7X', 'FA8X': 'Dassault Falcon 8X', 'F900': 'Dassault Falcon 900',
     'LJ45': 'Learjet 45', 'LJ75': 'Learjet 75', 'BE20': 'Beechcraft King Air 200', 'BE9L': 'Beechcraft King Air 90',
-    'C172': 'Cessna 172', 'C182': 'Cessna 182', 'C208': 'Cessna Caravan', 'P28A': 'Piper PA-28', 'DA40': 'Diamond DA40',
-    'DA42': 'Diamond DA42', 'SR22': 'Cirrus SR22', 'TBM9': 'Daher TBM 900', 'TBM8': 'Daher TBM 850',
+    'C150': 'Cessna 150', 'C152': 'Cessna 152', 'C172': 'Cessna 172', 'C182': 'Cessna 182',
+    'C208': 'Cessna Caravan', 'P28A': 'Piper PA-28', 'P28B': 'Piper PA-28', 'DV20': 'Diamond DV20 Katana', 'DA40': 'Diamond DA40',
+    'DA42': 'Diamond DA42', 'SR20': 'Cirrus SR20', 'SR22': 'Cirrus SR22', 'S22T': 'Cirrus SR22T', 'DR40': 'Robin DR400',
+    'TBM9': 'Daher TBM 900', 'TBM8': 'Daher TBM 850',
     'EC35': 'Airbus H135', 'EC45': 'Airbus H145', 'H145': 'Airbus H145', 'EC30': 'Airbus H130', 'AS50': 'Airbus H125',
     'EC55': 'Airbus H155', 'EC75': 'Airbus H175', 'AS32': 'Airbus Super Puma', 'A109': 'Leonardo AW109',
     'A169': 'Leonardo AW169', 'A139': 'Leonardo AW139', 'B06': 'Bell 206', 'B407': 'Bell 407', 'R44': 'Robinson R44',
@@ -45,7 +47,7 @@ def cruise_kmh(icao_type: str, heli: bool) -> float:
     t = icao_type or ''
     if t.startswith(('AT4', 'AT7', 'DH8', 'PC12', 'PC6', 'BE', 'C208', 'TBM')):
         return 500
-    if t.startswith(('C1', 'P28', 'DA4', 'SR2')):
+    if t.startswith(('C1', 'P28', 'DA4', 'DV20', 'SR2', 'S22T', 'DR40')):
         return 230
     return 800
 
@@ -118,6 +120,9 @@ PROFILE_BY_TYPE = {
     'DH8D': 'DH8D', 'PC24': 'PC24', 'EC45': 'H145', 'H145': 'H145',
     'BCS1': 'BCS1', 'E195': 'E195', 'B737': 'B737', 'B788': 'B788', 'B78X': 'B78X', 'A332': 'A332',
     'PC12': 'PC12', 'PC21': 'PC21', 'AS50': 'H125',
+    # Privatflugzeuge (tools/privatflugzeuge.py), nahe Verwandte teilen sich ein Profil
+    'C150': 'C152', 'C152': 'C152', 'C172': 'C172', 'C182': 'C182', 'P28A': 'P28A', 'P28B': 'P28A', 'DV20': 'DV20',
+    'DA40': 'DA40', 'DA42': 'DA42', 'SR20': 'SR22', 'SR22': 'SR22', 'S22T': 'SR22', 'DR40': 'DR40',
 }
 
 # Ohne Airline-Kennung entscheidet das Kennzeichen: Profil -> (Kennzeichen-Anfang, Livery).
