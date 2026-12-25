@@ -6,10 +6,10 @@
 
 ui_t ui;
 
-static lv_obj_t *radar, *detail, *map, *l_title, *dot, *l_live, *l_count, *l_next, *l_flight, *l_info, *off, *off_clock, *off_sub;
-static enum { M_AUTO, M_RADAR, M_NEAREST, M_SELECTED } manual;    // nach Antippen, gilt manual_view_s lang; M_SELECTED: ui.sel
+static lv_obj_t *radar, *detail, *today, *map, *l_title, *dot, *l_live, *l_count, *l_next, *l_flight, *l_info, *off, *off_clock, *off_sub;
+static enum { M_AUTO, M_RADAR, M_NEAREST, M_SELECTED, M_TODAY } manual;    // nach Antippen, gilt manual_view_s lang; M_SELECTED: ui.sel
 static double manual_until;
-static bool showing_detail;
+static enum { V_RADAR, V_DETAIL, V_TODAY } view;
 
 // ---------- Bausteine ----------
 lv_obj_t *ui_box(lv_obj_t *parent, int x, int y, int w, int h)
@@ -39,6 +39,15 @@ void ui_text(lv_obj_t *label, const char *text)
 void ui_show(lv_obj_t *o, bool on)
 {
     if (on == lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) lv_obj_set_flag(o, LV_OBJ_FLAG_HIDDEN, !on);
+}
+
+lv_obj_t *ui_dotted(lv_obj_t *p, const lv_font_t *f, uint32_t col, int x, int y, int w)
+{
+    lv_obj_t *l = ui_label(p, f, col, "");
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_size(l, w, lv_font_get_line_height(f));
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    return l;
 }
 
 static lv_obj_t *pill(lv_obj_t *p, int x, int y, int w, int h)
@@ -134,11 +143,11 @@ static void set_manual(int m, const char *sel)
     snprintf(ui.sel, sizeof ui.sel, "%s", sel);
 }
 
-// Flugzeug der Detailansicht, NULL: Radar
+// Flugzeug der Detailansicht, NULL: Radar oder Tagesseite
 static const fr_nearest_t *wanted(void)
 {
     if (manual && ui.plat.mono_s() >= manual_until) set_manual(M_AUTO, "");
-    if (!ui.have || is_offline() || manual == M_RADAR) return NULL;
+    if (!ui.have || is_offline() || manual == M_RADAR || manual == M_TODAY) return NULL;
     if (manual == M_SELECTED)                  // bis zur Antwort des Servers bleibt das Radar
         return ui.st->has_selected && !strcmp(ui.st->selected.id, ui.sel) ? &ui.st->selected : NULL;
     return ui.st->has_nearest && (manual == M_NEAREST || ui.st->view_nearest) ? &ui.st->nearest : NULL;
@@ -167,6 +176,7 @@ static void refresh(void)
     if (old) snprintf(s, sizeof s, "Daten von %s", ui.st->data_clock);
     else snprintf(s, sizeof s, "%s %s", demo ? "Demo" : "Live", clock);
     detail_head(site, s);
+    today_head(site, s);
 
     const fr_nearest_t *n = ui.have && ui.st->has_nearest ? &ui.st->nearest : NULL;
     ui_show(l_count, ui.have);
@@ -200,13 +210,13 @@ static void refresh(void)
     }
 
     const fr_nearest_t *w = wanted();
-    bool d = w != NULL;
-    if (d) detail_update(w);
-    if (d != showing_detail) {
-        showing_detail = d;
-        ui_show(detail, d);
-        ui_show(radar, !d);
-    }
+    bool t = ui.have && ui.st->has_today && !offline && (manual == M_TODAY || (manual == M_AUTO && ui.st->view_today));
+    if (w) detail_update(w);
+    else if (t) today_update(&ui.st->today);
+    view = w ? V_DETAIL : t ? V_TODAY : V_RADAR;
+    ui_show(detail, view == V_DETAIL);
+    ui_show(today, view == V_TODAY);
+    ui_show(radar, view == V_RADAR);
 }
 
 static void tick(lv_timer_t *t)
@@ -214,16 +224,18 @@ static void tick(lv_timer_t *t)
     static int k;
     LV_UNUSED(t);
     if (ui_setup_is_open()) return;
-    if (!showing_detail) air_tick(is_offline());
+    if (view == V_RADAR) air_tick(is_offline());
     if (++k % 4 == 0) refresh();
 }
 
-// Im Radar öffnet ein Flugzeug seine Einzelheiten, jede andere Stelle das nächste. Zurück geht es überall.
+// Im Radar öffnet ein Flugzeug seine Einzelheiten, das Schild oben links die Tagesseite, jede andere Stelle das nächste
+// Flugzeug. Zurück geht es überall.
 static void tap(int x, int y)
 {
-    const char *id = showing_detail ? NULL : air_hit(x, y);
+    bool title = x >= 0 && x < 260 && y >= 0 && y < 60 && ui.have && ui.st->has_today;
+    const char *id = view != V_RADAR || title ? NULL : air_hit(x, y);
     if (id) set_manual(M_SELECTED, id);
-    else set_manual(showing_detail ? M_RADAR : M_NEAREST, "");
+    else set_manual(view != V_RADAR ? M_RADAR : title ? M_TODAY : M_NEAREST, "");
     refresh();
 }
 
@@ -266,6 +278,11 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_style_bg_opa(detail, LV_OPA_COVER, 0);
     detail_create(detail);
     ui_show(detail, false);
+    today = ui_box(scr, 0, 0, UI_W, UI_H);
+    lv_obj_set_style_bg_color(today, lv_color_hex(C_PAPER), 0);
+    lv_obj_set_style_bg_opa(today, LV_OPA_COVER, 0);
+    today_create(today);
+    ui_show(today, false);
     setup_create(scr);
     refresh();
     lv_timer_create(tick, 250, NULL);
@@ -292,11 +309,12 @@ void ui_set_message(const char *msg)
 
 bool ui_set_picture(ui_pic_t which, uint8_t *data, size_t len, const char *url)
 {
-    static const struct { int w, h; } max[UI_PIC_COUNT] = {{UI_W, UI_H}, {UI_W, 260}, {203, 58}};
+    static const struct { int w, h; } max[] = {{UI_W, UI_H}, {UI_W, 260}, {203, 58}, {280, 56}};
+    int m = which < UI_PIC_ROW ? which : UI_PIC_ROW;      // die Bilder der Tagesseite sind alle gleich gross
     lv_image_header_t h;
     if (len > sizeof h) memcpy(&h, data, sizeof h);
     if (len <= sizeof h || h.magic != LV_IMAGE_HEADER_MAGIC || h.cf != LV_COLOR_FORMAT_RGB565 || !h.w || !h.h ||
-        h.w > max[which].w || h.h > max[which].h || h.stride < h.w * 2 || len != sizeof h + (size_t)h.stride * h.h) {
+        h.w > max[m].w || h.h > max[m].h || h.stride < h.w * 2 || len != sizeof h + (size_t)h.stride * h.h) {
         free(data);
         return false;
     }
@@ -310,6 +328,8 @@ bool ui_set_picture(ui_pic_t which, uint8_t *data, size_t len, const char *url)
     d->data_size = (uint32_t)(len - sizeof h);
     if (which == UI_PIC_MAP) {
         lv_image_set_src(map, d);
+    } else if (which >= UI_PIC_ROW) {
+        today_pic_changed(which);
     } else {                                // Grösse kann sich geändert haben: Bild neu setzen
         detail_pic_changed(which);
     }
@@ -330,4 +350,5 @@ void ui_selection(char out[12]) { strcpy(out, ui.sel); }
 
 void ui_test_tap(void) { tap(-1000, -1000); }
 void ui_test_tap_at(int x, int y) { tap(x, y); }
-bool ui_test_detail(void) { return showing_detail; }
+bool ui_test_detail(void) { return view == V_DETAIL; }
+bool ui_test_today(void) { return view == V_TODAY; }

@@ -295,3 +295,42 @@ def test_positions_fall_back_and_respect_rate_limit(monkeypatch):
     assert calls[:4] == ['opendata.adsb.fi', 'api.adsb.lol', 'api.adsb.lol', 'api.adsb.lol']
     assert 'adsb.fi gesperrt bis' in msg and 'adsb.lol: 429' in msg and extra == 0
     assert fi == ([{'hex': 'f1'}], 1_800_000_000.5)
+
+
+def test_row_bitmap(app_main, monkeypatch, tmp_path):
+    """Kleines Bild der Tagesseite: links das Logo, rechts das Flugzeug, sonst Papier."""
+    from io import BytesIO
+    from PIL import Image
+    from app import today
+
+    def ink(im, x0, x1):
+        px = im.crop((x0, 0, x1, 56))
+        return sum(n for n, c in px.getcolors(20000) if c != (0xf5, 0xf4, 0xef))
+    Image.new('RGB', (1600, 400), 'red').save(tmp_path / 'SWR_A320F.jpg')
+    (tmp_path / 'HB-JCA.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 20"><rect width="80" height="20" fill="red"/></svg>')
+    monkeypatch.setattr(app_main, 'LIVERY_DIR', tmp_path)
+    with TestClient(app_main.app, headers={'Authorization': 'Bearer geheim123'}) as c:
+        def get(img, logo):
+            return Image.open(BytesIO(c.get('/api/v1/bitmap/row.png', params={'img': img, 'logo': logo}).content))
+        assert len(c.get('/api/v1/bitmap/row.bin?img=A223_SWISS&logo=SWR').content) == 12 + 280 * 56 * 2
+        both, plane, logo = get('A223_SWISS', 'SWR'), get('A223_SWISS', ''), get('', 'SWR')
+        assert ink(both, 0, 104) > 500 and ink(both, 130, 280) > 500 and not ink(both, 105, 129)
+        assert not ink(plane, 0, 129) and not ink(logo, 105, 280)
+        assert ink(get('SWR_A320F.jpg', ''), 130, 280) > 3000 and ink(get('HB-JCA.svg', ''), 130, 280) > 3000
+        for bad in ('img=XXX_SWR', 'img=../main.py', 'img=fehlt.jpg', 'logo=../x'):
+            assert c.get(f'/api/v1/bitmap/row.bin?{bad}').status_code == 404
+    assert today.picture({'img': '/api/v1/livery/SWR_A320F.jpg', 'logo': None}) == '/api/v1/bitmap/row.bin?img=SWR_A320F.jpg&logo='
+    assert today.picture({'img': '/api/v1/livery/HB-JCA.svg'}) == '/api/v1/bitmap/row.bin?img=HB-JCA.svg&logo='
+    assert today.picture({'img': None, 'logo': None}) is None
+
+
+def test_plane_only_all_profiles():
+    """In jedem Profil bleibt das Flugzeug übrig, ohne Masslinie und ohne die Figur daneben."""
+    for f in (Path(render.__file__).parent / 'profiles').glob('*.svg'):
+        text = f.read_text(encoding='utf-8')
+        # sonst fände plane_only() die Figur nicht; nur die H145 hat keine
+        assert (f'<g fill="{render.PERSON}">' in text) != f.name.startswith('H145'), f.name
+        svg = render.plane_only(text)
+        assert 'Länge' not in svg and f'<g fill="{render.PERSON}">' not in svg, f.name
+        x0, y0, x1, y1 = render._png(svg, 420, 125).getchannel('A').getbbox()
+        assert x1 - x0 > 1.8 * (y1 - y0) and x1 - x0 > 200, f.name

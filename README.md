@@ -8,6 +8,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 |---|---|
 | Endpunkte, Zugangsschlüssel | `app/main.py` |
 | Berechnung von `/api/v1/state` (Höhe, nächstes Flugzeug, Zeiten, Ansicht, Livery-Stufe) | `app/state.py` |
+| Überflüge zählen, Tagesseite, «zum ersten Mal gesehen» | `app/today.py` |
 | Pixelbilder für das Display (Karte, Profile, Logos) | `app/render.py` |
 | SQLite-Speicher, Geräteschlüssel | `app/store.py`, `app/devices.py` |
 | Firmware für die Displays anbieten | `app/firmware.py` |
@@ -29,6 +30,8 @@ Die Karte ist ein schieferblaues Relief mit Kantonsgrenzen, Seen, Flüssen und S
 
 Die Detailansicht sagt, wohin man schauen muss, etwa «Im Westen, hoch am Himmel». Das rechnet der Server aus Richtung, Distanz und Höhe über dem Standort (`look_dir`, `look_up`). Auf dem Radar sind nur die nächsten fünf Flugzeuge beschriftet, die übrigen lassen sich antippen.
 
+Ist eine Minute lang kein Flugzeug näher als 30 km, wechselt das Display zur Tagesseite «Heute über Erstfeld»: Zahl der Überflüge, weitestes Reiseziel, grösstes Flugzeug und die letzten fünf Überflüge mit Logo und kleinem Flugzeug. Von Hand öffnet sie das Schild «RADAR» oben links. Als Überflug zählt, was näher als 15 km kommt; nach 10 Minuten Abwesenheit zählt dasselbe Flugzeug neu. Kommt ein Typ oder eine Airline zum ersten Mal so nahe, steht das in der Detailansicht. In den ersten sieben Tagen merkt sich der Server nur, was vorbeikommt, sonst wäre fast alles neu. Lückenlos zählt er nur mit `ALWAYS_POLL=1`.
+
 Die Firmware für das Display liegt in [firmware/](firmware/README.md).
 
 ## Endpunkte
@@ -40,7 +43,7 @@ Die Firmware für das Display liegt in [firmware/](firmware/README.md).
 | `GET /api/v1/img/<TYP>_<FARBE>.svg?reg=HB-JCA` | Profilbild, Registrierung auf dem Rumpf |
 | `GET /api/v1/config` | Schwellen, Nachtzeiten, Radar-Massstab |
 | `GET /api/v1/stats` | Gesehene Kombinationen aus Airline und Typ, mit der Livery-Stufe, die heute greift |
-| `GET /api/v1/bitmap/{map,img/…,logo/…}.bin` | Fertige Bilder für das Display (LVGL 9, RGB565), mit `.png` zum Anschauen |
+| `GET /api/v1/bitmap/{map,img/…,logo/…,row}.bin` | Fertige Bilder für das Display (LVGL 9, RGB565), mit `.png` zum Anschauen |
 | `POST /api/v1/heartbeat` | Lebenszeichen eines Displays |
 | `GET /api/v1/devices` | Wann sich welches Display zuletzt gemeldet hat |
 | `GET /api/v1/firmware` | Angebotene Firmware mit Grösse, SHA-256 und Adresse der Datei, nur mit Geräteschlüssel |

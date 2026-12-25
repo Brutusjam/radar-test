@@ -75,6 +75,28 @@ html, body { margin: 0; background: #0c0f12; color: #dfe5ea; font-family: var(--
 .d-up { font-size: 20px; font-weight: 400; color: #3c3b37; }
 #d-needle { transition: transform 1s; }
 
+.d-first { position: absolute; top: 17px; left: 50%; transform: translateX(-50%); max-width: 562px; padding: 5px 14px; border-radius: 15px;
+  background: #b3261e; color: #fff; font-size: 15px; font-weight: 700; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Heute */
+#today { background: var(--paper); color: var(--ink); padding: 26px 40px 0; }
+.t-top { display: flex; margin-top: 24px; height: 100px; }
+.t-count { width: 218px; }
+.t-num { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 52px; line-height: 56px; height: 62px; }
+.t-fact { width: 362px; padding-right: 20px; }
+.t-cap { font-size: 15px; line-height: 20px; color: #6d6b64; }
+.t-big { font-size: 30px; font-weight: 700; line-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-sub { font-size: 15px; color: #3c3b37; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-lcap { margin-top: 24px; margin-bottom: 6px; }
+.t-row { display: flex; align-items: center; height: 64px; border-top: 1px solid #d9d7cf; }
+.t-time { width: 88px; font-family: var(--mono); font-size: 20px; font-weight: 600; }
+.t-pic { width: 312px; height: 56px; }
+.t-who { width: 316px; padding-right: 16px; }
+.t-title { font-size: 22px; font-weight: 700; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-type { font-size: 15px; line-height: 20px; color: #6d6b64; }
+.t-new { color: #b3261e; font-weight: 700; }
+.t-route { flex: 1; min-width: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Fallblatt */
 .flaps { display: flex; gap: 5px; }
 .flap { display: inline-flex; align-items: center; justify-content: center; position: relative; overflow: hidden;

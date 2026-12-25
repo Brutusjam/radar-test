@@ -45,11 +45,15 @@ FLIGHTS = [
     ('HBFXA', '4b4f0a', 'HB-FXA', 'PC12', 'A1', None, 'Pilatus Flugzeugwerke AG', 8000, 0, 220, -3.5, 1600, 600),
     ('HBCXY', '4b3c77', 'HB-CXY', 'C172', 'A1', None, 'Motorfluggruppe (Beispiel)', 9000, 0, 95, 9.0, 1700, 400),
 ]
+# Für den Hinweis «Zum ersten Mal»: alles gilt als schon gesehen, ausser Embraer 195-E2 und Etihad
+SEEN_BEFORE = ({('type', f[3]) for f in FLIGHTS} - {('type', 'E295')}
+               | {('airline', n) for n in ('Swiss', 'Helvetic', 'easyJet', 'Lufthansa', 'KLM', 'El Al', 'Edelweiss', 'ITA Airways', 'Ryanair', 'Rega')})
 OWNERS = {'SWR': 'Swiss International Air Lines'}
 
 
 class DemoSource:
     name = 'demo'
+    seen_before = SEEN_BEFORE
 
     def __init__(self, lat0: float, lon0: float):
         self.lat0, self.lon0 = lat0, lon0

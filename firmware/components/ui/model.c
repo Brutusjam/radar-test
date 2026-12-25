@@ -166,6 +166,29 @@ static void parse_nearest(const cJSON *o, fr_nearest_t *n)
     n->trend = !strcmp(s, "steigt") ? FR_CLIMB : !strcmp(s, "sinkt") ? FR_SINK : FR_LEVEL;
     str(o, "img_bin", n->img_url, sizeof n->img_url);
     str(o, "logo_bin", n->logo_url, sizeof n->logo_url);
+    str(o, "first", n->first, sizeof n->first);
+}
+
+static void parse_today(const cJSON *o, fr_today_t *t)
+{
+    memset(t, 0, sizeof *t);
+    t->count = clampi(int_or(o, "count", 0), 0, 99999);
+    const cJSON *f = cJSON_GetObjectItemCaseSensitive(o, "farthest"), *b = cJSON_GetObjectItemCaseSensitive(o, "biggest"), *p;
+    str(f, "title", t->far_title, sizeof t->far_title);
+    str(f, "sub", t->far_sub, sizeof t->far_sub);
+    str(b, "title", t->big_title, sizeof t->big_title);
+    str(b, "sub", t->big_sub, sizeof t->big_sub);
+    cJSON_ArrayForEach(p, cJSON_GetObjectItemCaseSensitive(o, "last")) {
+        if (t->n >= FR_MAX_LAST) break;
+        if (!cJSON_IsObject(p)) continue;
+        int i = t->n++;
+        str(p, "clock", t->last[i].clock, sizeof t->last[i].clock);
+        str(p, "title", t->last[i].title, sizeof t->last[i].title);
+        str(p, "type", t->last[i].type, sizeof t->last[i].type);
+        str(p, "route", t->last[i].route, sizeof t->last[i].route);
+        str(p, "pic_bin", t->last[i].pic, sizeof t->last[i].pic);
+        t->last[i].first = flag(p, "first");
+    }
 }
 
 bool fr_state_parse(const char *json, size_t len, fr_state_t *out)
@@ -186,6 +209,7 @@ bool fr_state_parse(const char *json, size_t len, fr_state_t *out)
     out->demo = !strcmp(s, "demo");
     str(o, "view", s, sizeof s);
     out->view_nearest = !strcmp(s, "nearest");
+    out->view_today = !strcmp(s, "today");
     out->night = flag(o, "night");
     out->brightness = clampi(int_or(o, "brightness", 80), 1, 100);
     out->n = 0;
@@ -202,9 +226,33 @@ bool fr_state_parse(const char *json, size_t len, fr_state_t *out)
     out->has_selected = cJSON_IsObject(n);
     if (out->has_selected) parse_nearest(n, &out->selected);
     else memset(&out->selected, 0, sizeof out->selected);
+    n = cJSON_GetObjectItemCaseSensitive(o, "today");
+    out->has_today = cJSON_IsObject(n);        // fehlt bei einem älteren Server
+    parse_today(n, &out->today);
     out->asked[0] = 0;
     cJSON_Delete(o);
     return true;
+}
+
+// ---------- Bilder der Tagesseite ----------
+static bool wanted(const fr_today_t *t, const char *url)
+{
+    for (int i = 0; i < t->n; i++) if (url[0] && !strcmp(t->last[i].pic, url)) return true;
+    return false;
+}
+
+int fr_row_slot(const fr_today_t *t, int i, char have[][160], char failed[][160])
+{
+    const char *url = t->last[i].pic;
+    int slot = -1;
+    if (!url[0]) return -1;
+    for (int k = 0; k < FR_MAX_LAST; k++) if (!strcmp(have[k], url)) return -1;
+    for (int k = 0; k < FR_MAX_LAST; k++) {
+        if (wanted(t, have[k])) continue;
+        if (!strcmp(failed[k], url)) return k;       // dort läuft schon die Wartezeit bis zum nächsten Versuch
+        if (slot < 0 && !wanted(t, failed[k])) slot = k;
+    }
+    return slot;
 }
 
 // ---------- Zeit und Formate ----------

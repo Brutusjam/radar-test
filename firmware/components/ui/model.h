@@ -8,6 +8,7 @@
 #define FR_MAX_CONTACTS 80
 #define FR_MAX_TRAIL 40
 #define FR_MAX_RINGS 5
+#define FR_MAX_LAST 5
 
 typedef enum { FR_LEVEL, FR_CLIMB, FR_SINK } fr_trend_t;
 
@@ -36,19 +37,31 @@ typedef struct {
     char dir[8];
     char look_dir[24], look_up[40];    // «Im Westen», «hoch am Himmel»; leer bei einem älteren Server
     char img_url[160], logo_url[96];   // leer: kein Bild
+    char first[96];                    // «Zum ersten Mal über Erstfeld: …», sonst leer
 } fr_nearest_t;
+
+// Tagesseite, Texte fertig vom Server
+typedef struct {
+    int count, n;
+    char far_title[48], far_sub[80], big_title[48], big_sub[80];     // leer: heute noch keines
+    struct {
+        char clock[8], title[64], type[64], route[80], pic[160];     // pic: Logo und Flugzeug, leer: kein Bild
+        bool first;
+    } last[FR_MAX_LAST];
+} fr_today_t;
 
 typedef struct {
     double now;
     char site_name[32], data_clock[8];
     double data_age_s;
-    bool demo, view_nearest, night, has_nearest, has_selected;
+    bool demo, view_nearest, view_today, has_today, night, has_nearest, has_selected;
     int brightness;                    // Prozent
     int count;                         // laut Server, kann grösser als n sein
     int n;
     fr_nearest_t nearest;
     char asked[12];                    // angefragte Auswahl, setzt der Abrufer nach fr_state_parse
     fr_nearest_t selected;             // Einzelheiten dazu, sofern noch in Reichweite
+    fr_today_t today;
     fr_contact_t contacts[FR_MAX_CONTACTS];
 } fr_state_t;
 
@@ -64,6 +77,10 @@ typedef struct {
 void fr_config_default(fr_config_t *c);
 bool fr_config_parse(const char *json, size_t len, fr_config_t *out);   // Fehlendes bleibt auf dem Standardwert
 bool fr_state_parse(const char *json, size_t len, fr_state_t *out);     // false: Antwort unbrauchbar, out nicht verwenden
+
+// Platz (0 bis FR_MAX_LAST-1) für das Bild der Zeile i, -1: schon geladen oder keines. Rutscht die Liste nach, bleiben
+// geladene Bilder an ihrem Platz. have und failed: geladene und zuletzt gescheiterte Adresse je Platz.
+int fr_row_slot(const fr_today_t *t, int i, char have[][160], char failed[][160]);
 
 // Nachtfenster wie auf dem Server, für die Zeit ohne Verbindung
 bool fr_in_window(const char *hm, const char *from, const char *to);

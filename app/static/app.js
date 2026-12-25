@@ -240,6 +240,20 @@ function renderDetail() {
   $('v-dist').textContent = fmtKm(n.dist_km);
   $('d-dirt').textContent = n.look_dir || n.dir; $('d-up').textContent = n.look_up || '';
   $('d-needle').style.transform = `rotate(${n.bearing}deg)`;
+  $('d-first').hidden = !n.first; $('d-first').textContent = n.first || '';
+}
+
+// ---------- Tagesseite ----------
+let lastList;
+function renderToday() {
+  const t = ST.today;
+  $('t-count').textContent = t.count; $('t-countl').textContent = t.count === 1 ? 'Überflug' : 'Überflüge';
+  for (const [id, f] of [['t-far', t.farthest], ['t-max', t.biggest]]) { $(id).textContent = f ? f.title : '–'; $(`${id}s`).textContent = f ? f.sub : ''; }
+  const html = t.last.map((p) => `<div class="t-row"><div class="t-time">${esc(p.clock)}</div>`
+    + `<div class="t-pic">${p.pic_bin ? `<img src="${esc(p.pic_bin.replace('row.bin', 'row.png'))}" width="280" height="56" alt="">` : ''}</div><div class="t-who"><div class="t-title">${esc(p.title)}</div>`
+    + `<div class="t-type${p.first ? ' t-new' : ''}">${esc(p.type)}${p.first ? ' · zum ersten Mal' : ''}</div></div><div class="t-route">${esc(p.route)}</div></div>`).join('')
+    || '<div class="t-row t-type">Heute ist noch kein Flugzeug vorbeigekommen.</div>';
+  if (html !== lastList) { lastList = html; $('t-list').innerHTML = html; }   // sonst flackern die Bilder
 }
 
 // ---------- Kopf- und Fusszeilen, Zustände ----------
@@ -264,7 +278,11 @@ function shown() {
   const v = viewSel !== 'auto' ? viewSel : manual ? manual.view : ST.view;
   return v === 'nearest' ? ST.nearest : null;
 }
-const currentView = () => (shown() ? 'nearest' : 'radar');
+function currentView() {
+  if (shown()) return 'nearest';
+  const v = viewSel !== 'auto' ? viewSel : manual ? manual.view : ST && ST.view;
+  return v === 'today' && ST && ST.today && !isOffline() ? 'today' : 'radar';
+}
 
 function renderChrome() {
   const clock = CLOCK.format(new Date());
@@ -273,10 +291,11 @@ function renderChrome() {
   $('r-dot').className = 'dot' + (stale ? ' stale' : demo ? ' demo' : '');
   $('r-live').textContent = stale && ST && ST.data_clock ? `DATEN VON ${ST.data_clock}` : `${demo ? 'DEMO' : 'LIVE'} · ${clock}`;
   $('d-live').textContent = stale && ST && ST.data_clock ? `Daten von ${ST.data_clock}` : `${demo ? 'Demo' : 'Live'} ${clock}`;
+  $('t-live').textContent = $('d-live').textContent;
   $('offline').hidden = !off;
   $('off-clock').textContent = clock;
   $('off-s').textContent = ST && ST.data_clock ? `Letzte Daten von ${ST.data_clock}` : '';
-  if (ST && ST.site_name) { $('r-site').textContent = ST.site_name.toUpperCase(); $('d-site').textContent = ST.site_name; }
+  if (ST && ST.site_name) { $('r-site').textContent = ST.site_name.toUpperCase(); $('d-site').textContent = $('t-site').textContent = ST.site_name; }
   const info = $('r-info');
   if (!ST) { info.textContent = lastErr || 'Warte auf Daten …'; }
   else {
@@ -292,7 +311,8 @@ function renderChrome() {
   const night = nightSel === 'auto' ? !!(ST && ST.night) : nightSel === 'on';
   $('dim').style.opacity = night ? 0.72 : 0;
   const v = currentView();
-  $('radar').hidden = v !== 'radar'; $('detail').hidden = v !== 'nearest';
+  $('radar').hidden = v !== 'radar'; $('detail').hidden = v !== 'nearest'; $('today').hidden = v !== 'today';
+  if (v === 'today') renderToday();
   $('status').textContent = ST
     ? `Quelle ${ST.source} · ${ST.count} Kontakte · Daten ${Math.round(ageS())} s alt` + (ST.qnh ? ` · QNH ${ST.qnh}` : '') + (ST.error ? ` · Fehler: ${ST.error}` : '')
       + (shown() && shown().img ? ` · Bild: ${shown().img.note}` : '')
@@ -332,9 +352,11 @@ function frame() {
 // ---------- Bedienung ----------
 $('screen').addEventListener('click', (e) => {
   const r = $('screen').getBoundingClientRect(), radar = currentView() === 'radar';
-  const id = radar ? hitAt((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H) : null;
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  const title = radar && x < 260 && y < 60 && ST && ST.today;      // Schild «RADAR» öffnet die Tagesseite
+  const id = radar && !title ? hitAt(x, y) : null;
   if (viewSel !== 'auto') document.querySelector('[data-view="auto"]').click();     // Antippen geht vor
-  manual = { view: id ? 'selected' : radar ? 'nearest' : 'radar', id, until: Date.now() + CFG.manual_view_s * 1000 };
+  manual = { view: title ? 'today' : id ? 'selected' : radar ? 'nearest' : 'radar', id, until: Date.now() + CFG.manual_view_s * 1000 };
   if (id) poll();
   renderDetail();
   renderChrome();

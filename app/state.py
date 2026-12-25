@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import geo, names
+from .today import Today
 
 log = logging.getLogger('flugradar.state')
 TZ = ZoneInfo('Europe/Zurich')
@@ -30,7 +31,7 @@ PROFILE_DIR = HERE / 'profiles'
 
 SITES = {
     'erstfeld': dict(name='Erstfeld', lat=46.8189, lon=8.6503, elev_m=472, metar='LSZH', radius_nm=40,
-                     near_km=15.0, hold_s=20, labels=5, include_heli=True,
+                     near_km=15.0, hold_s=20, quiet_km=30.0, quiet_s=60, labels=5, include_heli=True,
                      night_from='00:00', night_to='06:00', night_brightness=10, day_brightness=80),
 }
 
@@ -166,6 +167,8 @@ class Tracker:
         self.store = store
         for combo, hx in (store.combos(site_id) if store else ()):
             self.combos[combo].add(hx)
+        self.today = Today(site_id, self.cfg['name'], store, getattr(source, 'seen_before', ()))
+        self.quiet_since: float | None = None                 # seit wann kein Flugzeug mehr in der Nähe ist
         self.always = always
         self.known: dict[tuple[str, str], object] = {}        # fertige Zusatzdaten: (Art, Schlüssel) -> Wert
         self._inflight: dict[tuple[str, str], asyncio.Task] = {}
@@ -273,6 +276,15 @@ class Tracker:
                 if self.store:
                     self.store.combo_add(self.id, combo, a['hex'])
 
+    async def _count_passes(self):
+        """Überflüge zählen, im selben Umkreis, in dem die Detailansicht aufgeht."""
+        for a in self.raw:
+            if not self._usable(a) or a.get('alt_baro') == 'ground':
+                continue
+            k = self._contact(a)
+            if k['dist_km'] <= self.cfg['near_km'] and (self.cfg['include_heli'] or not k['heli']):
+                self.today.seen(await self._detail(k, self.t_data), self.t_data)
+
     async def refresh(self):
         if time.time() - self.t_fetch < self.poll_s:
             return
@@ -305,6 +317,27 @@ class Tracker:
             for k in self.known.keys() - set(want):
                 del self.known[k]
             await self._enrich(want, ENRICH_WAIT_S)
+            await self._count_passes()
+
+    def _contact(self, a: dict) -> dict:
+        c = self.cfg
+        ground = a.get('alt_baro') == 'ground'
+        x, y = geo.xy_km(c['lat'], c['lon'], a['lat'], a['lon'])
+        typ, reg = self._type_reg(a)
+        alt = altitude_m(a, self.known.get(('qnh', c['metar'])))
+        tp = self.t_data - float(a.get('seen_pos') or 0)
+        trail = [[round(v, 2) for v in geo.xy_km(c['lat'], c['lon'], p[1], p[2])]
+                 for p in self.trails.get(a['hex'], ()) if tp - TRAIL_S <= p[0] < tp - 1]
+        return {
+            'id': a['hex'], 'cs': self._callsign(a), 'x_km': round(x, 2), 'y_km': round(y, 2),
+            'dist_km': round(math.hypot(x, y), 2),
+            'alt_m': None if alt is None else int(round(alt / 10) * 10),
+            'trk': a.get('track') if a.get('track') is not None else a.get('true_heading'),
+            'gs_kmh': None if a.get('gs') is None else round(a['gs'] * 1.852),
+            'trend': trend(a), 'heli': a.get('category') == 'A7' or typ in names.HELI_TYPES, 'ground': ground,
+            'type': typ, 'reg': reg, 't': round(tp, 1), 'trail': trail, 'label': False,
+            '_raw': a,
+        }
 
     async def state(self, sel: str | None = None) -> dict:
         """sel: Kennung (id) eines angetippten Flugzeugs, dessen Einzelheiten unter «selected» mitkommen."""
@@ -320,30 +353,7 @@ class Tracker:
         c = self.cfg
         now = time.time()
         qnh = self.known.get(('qnh', c['metar']))
-        contacts = []
-        for a in self.raw:
-            if not self._usable(a):
-                continue
-            la, lo = a['lat'], a['lon']
-            ground = a.get('alt_baro') == 'ground'
-            x, y = geo.xy_km(c['lat'], c['lon'], la, lo)
-            typ, reg = self._type_reg(a)
-            cs = self._callsign(a)
-            heli = a.get('category') == 'A7' or typ in names.HELI_TYPES
-            alt = altitude_m(a, qnh)
-            tp = self.t_data - float(a.get('seen_pos') or 0)
-            trail = [[round(v, 2) for v in geo.xy_km(c['lat'], c['lon'], p[1], p[2])]
-                     for p in self.trails.get(a['hex'], ()) if tp - TRAIL_S <= p[0] < tp - 1]
-            contacts.append({
-                'id': a['hex'], 'cs': cs, 'x_km': round(x, 2), 'y_km': round(y, 2),
-                'dist_km': round(math.hypot(x, y), 2),
-                'alt_m': None if alt is None else int(round(alt / 10) * 10),
-                'trk': a.get('track') if a.get('track') is not None else a.get('true_heading'),
-                'gs_kmh': None if a.get('gs') is None else round(a['gs'] * 1.852),
-                'trend': trend(a), 'heli': heli, 'ground': ground, 'type': typ, 'reg': reg,
-                't': round(tp, 1), 'trail': trail, 'label': False,
-                '_raw': a,
-            })
+        contacts = [self._contact(a) for a in self.raw if self._usable(a)]
         contacts.sort(key=lambda k: k['dist_km'])
         airborne = [k for k in contacts if not k['ground'] and (c['include_heli'] or not k['heli'])]
         for k in airborne[:c['labels']]:
@@ -358,13 +368,19 @@ class Tracker:
             chosen = detail if pick is nearest else await self._detail(pick, now, SELECT_WAIT_S)
 
         # Empfohlene Ansicht mit Mindest-Haltezeit
+        today = self.today.summary(now)
         if nearest and nearest['dist_km'] <= c['near_km']:
             if self.view != 'nearest' or self.focus != nearest['id']:
                 self.view, self.view_since, self.focus = 'nearest', now, nearest['id']
+            self.quiet_since = None
         elif self.view == 'nearest' and now - self.view_since < c['hold_s']:
             pass
         else:
-            self.view, self.focus = 'radar', None
+            # Ist lange nichts in der Nähe, zeigt die Tagesseite, was heute vorbeikam
+            quiet = bool(self.t_ok) and not (airborne and airborne[0]['dist_km'] <= c['quiet_km'])
+            self.quiet_since = (self.quiet_since or now) if quiet else None
+            idle = quiet and now - self.quiet_since >= c['quiet_s'] and today['count']
+            self.view, self.focus = 'today' if idle else 'radar', None
 
         hm = fmt_hm(now)
         night = in_window(hm, c['night_from'], c['night_to'])
@@ -380,7 +396,7 @@ class Tracker:
             'view': self.view, 'night': night,
             'brightness': c['night_brightness'] if night else c['day_brightness'],
             'count': sum(not k['ground'] for k in contacts), 'contacts': contacts, 'nearest': detail,
-            'selected': chosen,
+            'selected': chosen, 'today': today,
         }
 
     async def _detail(self, k: dict, now: float, wait: float = 0) -> dict:
@@ -409,7 +425,7 @@ class Tracker:
             'look_dir': look_dir, 'look_up': look_up,
             'kind': 'noroute', 'from': None, 'to': None, 'route_note': None,
             'elapsed_min': None, 'remaining_min': None, 'progress': None, 'dep_clock': None, 'arr_clock': None,
-            'estimated': True,
+            'estimated': True, 'to_km': None, 'first': self.today.hint(k['id'], now),
         }
         if al and kr not in self.known:
             d['route_note'] = 'Route wird gesucht'
@@ -430,6 +446,7 @@ class Tracker:
                 d['from'] = {'iata': o.get('iata') or (o.get('icao') or '')[-3:], 'city': names.city(o.get('iata'), o.get('municipality'))}
                 d['to'] = {'iata': de.get('iata') or (de.get('icao') or '')[-3:], 'city': names.city(de.get('iata'), de.get('municipality'))}
                 d_from = geo.dist_km(o['lat'], o['lon'], a['lat'], a['lon'])
+                d['to_km'] = round(geo.dist_km(c['lat'], c['lon'], de['lat'], de['lon']))     # ab Standort, nicht ab Flugzeug
                 d_to = geo.dist_km(a['lat'], a['lon'], de['lat'], de['lon'])
                 cruise = names.cruise_kmh(typ or '', k['heli'])
                 gs = max(k['gs_kmh'] or cruise, 250)
@@ -448,6 +465,8 @@ class Tracker:
         if op:      # Helvetic im Auftrag von Swiss: gezeigt wird, wer fliegt
             d['airline'] = info.get('owner') or names.AIRLINE_SHORT[op]
         full = d['airline']
+        # Nur wer sicher eine Airline ist, kein Halter: zählt für «zum ersten Mal gesehen»
+        d['carrier'] = (names.AIRLINE_SHORT.get(op or al or '') or (full if d['kind'] == 'route' else None)) if al else None
         d['airline_short'] = names.AIRLINE_SHORT.get(op or al or '', full) if d['kind'] == 'route' else full
         # Logo auch ohne Route, sobald Airline oder ein bekannter Halter (Rega, Pilatus-Werkflug) feststeht
         d['logo'] = f'/api/v1/logo/{lc}.svg' if lc else None
