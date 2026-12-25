@@ -31,6 +31,11 @@ def sector(deg: float) -> str:
     return DIRS[int(((deg % 360) + 22.5) // 45) % 8]
 
 
+def elevation_deg(dist: float, height_m: float) -> float:
+    """Winkel über der Waagrechten: 0 = am Horizont, 90 = senkrecht über dem Standort. dist in km."""
+    return math.degrees(math.atan2(height_m / 1000, dist))
+
+
 def cross_track_km(lat1, lon1, lat2, lon2, lat, lon) -> tuple[float, float]:
     """Abstand eines Punkts von der Grosskreis-Route 1->2 und Strecke entlang der Route (km)."""
     d13 = dist_km(lat1, lon1, lat, lon) / R_KM

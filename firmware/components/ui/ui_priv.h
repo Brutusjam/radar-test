@@ -3,7 +3,6 @@
 #include "raster.h"
 #include "ui.h"
 
-LV_FONT_DECLARE(fr_sans11)
 LV_FONT_DECLARE(fr_sans13)
 LV_FONT_DECLARE(fr_sans15)
 LV_FONT_DECLARE(fr_sans15b)
@@ -14,11 +13,10 @@ LV_FONT_DECLARE(fr_sans30)
 LV_FONT_DECLARE(fr_sans30b)
 LV_FONT_DECLARE(fr_sans46b)
 LV_FONT_DECLARE(fr_flap62)
-LV_FONT_DECLARE(fr_mono13)
-LV_FONT_DECLARE(fr_mono13b)
 LV_FONT_DECLARE(fr_mono15)
 LV_FONT_DECLARE(fr_mono15b)
 LV_FONT_DECLARE(fr_mono17b)
+LV_FONT_DECLARE(fr_mono20b)
 LV_FONT_DECLARE(fr_mono96b)
 LV_FONT_DECLARE(fr_num52)
 LV_FONT_DECLARE(fr_num24)

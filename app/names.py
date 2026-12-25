@@ -40,6 +40,16 @@ TYPE_NAMES = {
 HELI_TYPES = {'EC35', 'EC45', 'H145', 'EC30', 'AS50', 'EC55', 'EC75', 'AS32', 'A109', 'A169', 'A139',
               'B06', 'B407', 'R44', 'R66', 'EC20', 'H160', 'AS65', 'S76'}
 
+# Kleinflugzeuge mit Kolbenmotor
+PISTON_TYPES = {'C150', 'C152', 'C172', 'C182', 'P28A', 'P28B', 'DV20', 'DA40', 'DA42', 'SR20', 'SR22', 'S22T', 'DR40'}
+SLOW_MAX_KMH = 550   # schneller fliegt über Grund kein Kleinflugzeug und kein Helikopter, auch nicht mit starkem Rückenwind
+
+
+def type_fits(icao_type: str | None, gs_kmh: float | None) -> bool:
+    """False, wenn das Flugzeug für seinen Typ viel zu schnell ist: Dann ist der Eintrag in der Datenbank falsch."""
+    return not (gs_kmh and gs_kmh > SLOW_MAX_KMH and (icao_type in PISTON_TYPES or icao_type in HELI_TYPES))
+
+
 # Typische Reisegeschwindigkeit in km/h für die Schätzung der Flugzeit
 def cruise_kmh(icao_type: str, heli: bool) -> float:
     if heli:

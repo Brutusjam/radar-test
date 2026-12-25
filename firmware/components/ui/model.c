@@ -160,11 +160,12 @@ static void parse_nearest(const cJSON *o, fr_nearest_t *n)
     n->dist_km = (float)num_or(o, "dist_km", 0);
     n->bearing = int_or(o, "bearing", 0) % 360;
     str(o, "dir", n->dir, sizeof n->dir);
+    str(o, "look_dir", n->look_dir, sizeof n->look_dir);
+    str(o, "look_up", n->look_up, sizeof n->look_up);
     str(o, "trend", s, sizeof s);
     n->trend = !strcmp(s, "steigt") ? FR_CLIMB : !strcmp(s, "sinkt") ? FR_SINK : FR_LEVEL;
     str(o, "img_bin", n->img_url, sizeof n->img_url);
     str(o, "logo_bin", n->logo_url, sizeof n->logo_url);
-    str(cJSON_GetObjectItemCaseSensitive(o, "img"), "note", n->img_note, sizeof n->img_note);
 }
 
 bool fr_state_parse(const char *json, size_t len, fr_state_t *out)

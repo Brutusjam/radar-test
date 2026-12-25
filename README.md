@@ -27,6 +27,8 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 
 Die Karte ist ein schieferblaues Relief mit Kantonsgrenzen, Seen, Flüssen und Strassen. `tools/karte.py` erzeugt sie aus offenen Daten des Bundes (© swisstopo, BAFU, ASTRA) und legt sie als `app/static/relief.jpg` und `app/static/map_uri.json` ab. Browser und Display bekommen dasselbe fertige Bild von `/api/v1/bitmap/map`.
 
+Die Detailansicht sagt, wohin man schauen muss, etwa «Im Westen, hoch am Himmel». Das rechnet der Server aus Richtung, Distanz und Höhe über dem Standort (`look_dir`, `look_up`). Auf dem Radar sind nur die nächsten fünf Flugzeuge beschriftet, die übrigen lassen sich antippen.
+
 Die Firmware für das Display liegt in [firmware/](firmware/README.md).
 
 ## Endpunkte

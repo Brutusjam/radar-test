@@ -4,12 +4,16 @@ Start im Hauptordner des Projekts:  python firmware/sim/fixtures.py
 """
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
 sys.path.insert(0, str(ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 from app import main  # noqa: E402
+
+# Fester Zeitpunkt, denn sim.c tippt auf feste Stellen: SWR1730 ist am nächsten, EDW262 steht bei (887, 251)
+time.time = lambda: 1766680039.0
 
 OUT = Path(__file__).parent / 'data'
 OUT.mkdir(exist_ok=True)

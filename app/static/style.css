@@ -64,7 +64,6 @@ html, body { margin: 0; background: #0c0f12; color: #dfe5ea; font-family: var(--
 .d-img { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; min-height: 0; }
 #d-img { max-height: 100%; width: auto; max-width: 100%; }
 .d-noimg { color: #8a887f; font-size: 15px; }
-.d-note { position: absolute; right: 0; bottom: 2px; font-size: 11px; color: #8a887f; }
 .d-foot { display: flex; align-items: flex-end; gap: 48px; }
 .d-val { display: flex; flex-direction: column; }
 .v-num { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -72,6 +71,8 @@ html, body { margin: 0; background: #0c0f12; color: #dfe5ea; font-family: var(--
 .v-l { font-size: 14px; color: #6d6b64; margin-top: 2px; }
 .d-lbl { font-size: 15px; color: #4a4943; padding-bottom: 2px; }
 .d-dir { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
+.d-look { text-align: right; line-height: 1.2; }
+.d-up { font-size: 20px; font-weight: 400; color: #3c3b37; }
 #d-needle { transition: transform 1s; }
 
 /* Fallblatt */
