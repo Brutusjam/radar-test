@@ -130,7 +130,7 @@ def test_live_source_parsing():
     src.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     t = state.Tracker('erstfeld', src, 0)
     s = asyncio.run(t.state())
-    assert s['count'] == 2 and s['qnh'] == 1021
+    assert s['count'] == 1 and len(s['contacts']) == 2 and s['qnh'] == 1021     # am Boden zählt nicht mit
     n = s['nearest']
     assert n['cs'] == 'SWR1730' and n['flight'] == 'LX1730' and n['kind'] == 'route'
     assert n['from'] == {'iata': 'ZRH', 'city': 'Zürich'} and n['to'] == {'iata': 'FCO', 'city': 'Rom'}
@@ -396,3 +396,66 @@ def test_angetipptes_flugzeug_laedt_route(monkeypatch):
         return before, n, kept, after
     before, n, kept, after = asyncio.run(go())
     assert not before and n['from'] and n['to'] and kept and not after
+
+
+def test_wohin_schauen():
+    def look(d, alt, **kw):
+        return state.look('W', d, alt, 472, **kw)
+    assert look(2.0, 11000) == ('Fast senkrecht', 'über dir')
+    assert look(8.2, 11000) == ('Im Westen', 'hoch am Himmel')
+    assert look(20, 11000) == ('Im Westen', 'halbhoch am Himmel')
+    assert look(50, 9000) == ('Im Westen', 'tief, oft hinter den Bergen')
+    assert look(3.0, 900) == ('Im Westen', 'tief am Himmel')           # Helikopter im Tal
+    assert look(8.2, None) == ('Im Westen', '')
+    assert look(71, None, ground=True) == ('Im Westen', 'am Boden')
+    assert set(state.DIR_TEXT) == set(geo.DIRS)
+
+
+class _Flug:
+    """Ein easyJet-Airbus, den die Datenbank für eine DA42 hält (so gesehen am 25.12.2026)."""
+    name = 'live'
+
+    def __init__(self, info=None, **ac):
+        self.info = info
+        self.ac = {'hex': '440259', 'flight': 'EJU42UJ ', 'r': 'OE-FPV', 't': 'DA42', 'lat': 46.9, 'lon': 8.6,
+                   'alt_geom': 30000, 'gs': 520, 'track': 155, 'seen_pos': 0, **ac}
+
+    async def positions(self, *_):
+        import time
+        return [self.ac], time.time()
+
+    async def route(self, cs):
+        return []
+
+    async def aircraft(self, hex_id):
+        return self.info
+
+    async def qnh(self, station):
+        return None
+
+
+def _state(src):
+    t = state.Tracker('erstfeld', src, 0)
+    return asyncio.run(t.state()), t
+
+
+def test_typ_passt_nicht_zum_tempo():
+    falsch = {'reg': 'OE-FPV', 'type_icao': 'DA42', 'type': 'DA-42', 'manufacturer': 'Diamond', 'owner': 'Flugschule'}
+    s, t = _state(_Flug(falsch))
+    n = s['nearest']
+    assert n['type'] == 'Unbekannter Typ' and n['type_icao'] is None and n['img'] is None
+    assert n['reg'] is None and n['operator'] is None                  # gehören zum anderen Flugzeug
+    assert n['logo'] == '/api/v1/logo/EJU.svg' and s['contacts'][0]['type'] is None
+    assert not t.combos                                                # auch nicht in der Statistik
+    # Weiss die zweite Quelle es besser, gilt deren Eintrag
+    n = _state(_Flug({'reg': 'OE-LQA', 'type_icao': 'A319', 'owner': 'easyJet Europe'}))[0]['nearest']
+    assert n['type_icao'] == 'A319' and n['reg'] == 'OE-LQA'
+    # Eine echte DA42 bleibt eine DA42
+    n = _state(_Flug(falsch, flight='OEFPV', gs=170))[0]['nearest']
+    assert n['type_icao'] == 'DA42' and n['reg'] == 'OE-FPV'
+
+
+def test_leeres_rufzeichen():
+    s, _ = _state(_Flug(flight='@@@@@@@@', r='TC-LSZ', t='A21N'))
+    assert s['contacts'][0]['cs'] == 'TC-LSZ' and s['nearest']['cs'] == 'TC-LSZ'
+    assert _state(_Flug(flight='@@@@@@@@', r=None, t=None))[0]['contacts'][0]['cs'] == '440259'

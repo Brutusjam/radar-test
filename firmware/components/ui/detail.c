@@ -77,7 +77,7 @@ static void flaps_create(lv_obj_t *p, int row, int x)
 
 // ---------- Aufbau ----------
 static lv_obj_t *l_site, *l_live, *route, *noroute, *city[2], *l_el, *l_rem, *done, *plane, *l_dep, *l_arr;
-static lv_obj_t *l_kind, *l_type, *air, *logo, *t_air, *t_type, *l_sub, *img, *noimg, *note, *v[3], *u[3], *l_trend, *l_dir, *needle;
+static lv_obj_t *l_kind, *l_type, *air, *logo, *t_air, *t_type, *l_sub, *img, *noimg, *v[3], *u[3], *l_trend, *l_dir, *l_up, *needle;
 static raster_t r_plane, r_needle;
 static int needle_deg = -1;
 
@@ -114,8 +114,6 @@ void detail_create(lv_obj_t *p)
     // zuerst das Bild: alles andere liegt darüber
     img = lv_image_create(p);
     noimg = ui_label(p, &fr_sans15, 0x8a887f, "");
-    note = ui_label(p, &fr_sans11, 0x8a887f, "");
-    lv_obj_align(note, LV_ALIGN_TOP_RIGHT, -X0, 490);
 
     l_site = ui_label(p, &fr_sans15, 0x64625c, "");
     lv_obj_set_pos(l_site, X0, 24);
@@ -198,7 +196,7 @@ void detail_create(lv_obj_t *p)
     raster_init(&r_needle, 40);
     lv_obj_set_pos(needle, XR - 42, 532);
     l_dir = ui_label(p, &fr_sans22b, C_INK, "");
-    lv_obj_align(l_dir, LV_ALIGN_TOP_RIGHT, -(X0 + 58), 539);
+    l_up = ui_label(p, &fr_sans20, 0x3c3b37, "");      // Lage beider Zeilen: detail_update()
 }
 
 void detail_head(const char *site, const char *live)
@@ -301,7 +299,6 @@ void detail_update(const fr_nearest_t *n)
     else snprintf(s, sizeof s, "Typ unbekannt, kein Profil vorhanden.");
     ui_text(noimg, s);
     lv_obj_align(noimg, LV_ALIGN_TOP_MID, 0, mid - 10);
-    ui_text(note, has_img ? n->img_note : "");
 
     if (n->has_alt) fr_fmt_int(s, sizeof s, n->alt_m);
     else strcpy(s, "–");
@@ -312,7 +309,11 @@ void detail_update(const fr_nearest_t *n)
     fr_fmt_km(s, sizeof s, n->dist_km);
     set_value(2, s);
     ui_text(l_trend, n->trend == FR_CLIMB ? "Höhe · im Steigflug" : n->trend == FR_SINK ? "Höhe · im Sinkflug" : "Höhe");
-    ui_text(l_dir, n->dir);
+    // Wohin schauen: Himmelsrichtung, darunter wie hoch am Himmel
+    ui_text(l_dir, n->look_dir[0] ? n->look_dir : n->dir);
+    ui_text(l_up, n->look_up);
+    lv_obj_align(l_dir, LV_ALIGN_TOP_RIGHT, -(X0 + 58), n->look_up[0] ? 526 : 539);
+    lv_obj_align(l_up, LV_ALIGN_TOP_RIGHT, -(X0 + 58), 553);
     if (needle_deg != n->bearing && r_needle.px) {
         needle_deg = n->bearing;
         raster_clear(&r_needle);

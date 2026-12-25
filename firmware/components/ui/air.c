@@ -136,20 +136,20 @@ static void labels(lv_layer_t *l)
     boxes[nb++] = (rect_t){0, UI_H - 50, UI_W, UI_H};
     for (int i = 0; i < st->n; i++)
         if (vis[i]) boxes[nb++] = (rect_t){px[i][0] - 14, px[i][1] - 14, px[i][0] + 14, px[i][1] + 14};
-    // nächstes zuerst, dann die vom Server bezeichneten, dann der Rest, sofern Platz ist
-    for (int pass = 0; pass < 3; pass++) {
+    // nur das nächste und die vom Server bezeichneten, dafür gross; die übrigen lassen sich antippen
+    for (int pass = 0; pass < 2; pass++) {
         for (int i = 0; i < st->n; i++) {
             const fr_contact_t *c = &st->contacts[i];
-            bool near = is_near(i), big = c->label;
-            if (!vis[i] || c->ground || pass != (near ? 0 : big ? 1 : 2)) continue;
+            bool near = is_near(i);
+            if (!vis[i] || c->ground || (!near && !c->label) || pass != (near ? 0 : 1)) continue;
             char alt[24] = "";
-            if (big && c->has_alt) {
+            if (c->has_alt) {
                 fr_fmt_int(alt, 16, c->alt_m);
                 strcat(alt, " m");
             }
-            const lv_font_t *f = big ? &fr_mono15b : &fr_mono13b;
-            float a = px[i][0], b = px[i][1], off = near ? 32 : 22, h = alt[0] ? 38 : 20;
-            float w = (float)LV_MAX(text_w(c->cs, f), alt[0] ? text_w(alt, &fr_mono13b) : 0) + 15;
+            const lv_font_t *f = &fr_mono20b;
+            float a = px[i][0], b = px[i][1], off = near ? 32 : 22, h = alt[0] ? 50 : 28;
+            float w = (float)LV_MAX(text_w(c->cs, f), alt[0] ? text_w(alt, f) : 0) + 15;
             const struct { float x, y; bool right; } cand[6] = {
                 {a + off, b - h / 2, false}, {a - off, b - h / 2, true}, {a + off, b + 8, false}, {a - off, b + 8, true},
                 {a + off, b - 8 - h, false}, {a - off, b - 8 - h, true}};
@@ -162,18 +162,17 @@ static void labels(lv_layer_t *l)
                 ok = true;
             }
             if (!ok) {
-                if (!big) continue;
                 right = a + off + w > UI_W - 4;
                 r = rect_at(right ? a - off : a + off, LV_CLAMP(60, b - h / 2, UI_H - 54 - h), w, h, right);
             }
             boxes[nb++] = plates[i] = r;
             uint32_t col = fr_alt_color(c->has_alt, c->alt_m);
             plate(l, &r, col, right);
-            rect_t t = {r.x1 + (right ? 7 : 8), r.y1 + (alt[0] ? 3 : 2), r.x2 - (right ? 8 : 7), r.y2};
+            rect_t t = {r.x1 + (right ? 7 : 8), r.y1 + 3, r.x2 - (right ? 8 : 7), r.y2};
             text(l, c->cs, &t, f, 0xffffff, right);
             if (alt[0]) {
-                t.y1 += 17;
-                text(l, alt, &t, &fr_mono13b, col, right);
+                t.y1 += 22;
+                text(l, alt, &t, f, col, right);
             }
         }
     }

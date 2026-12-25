@@ -123,17 +123,16 @@ function drawAir() {
     }
     ctx.restore();
   }
-  // Beschriftung: nächstes zuerst, dann die 5 nächsten, dann der Rest wenn Platz
+  // Beschriftung: nur die nächsten (label vom Server), dafür gross; die übrigen lassen sich antippen
   const boxes = [[0, 0, W, 56], [0, H - 50, W, H], ...items.map((i) => [i.a - 14, i.b - 14, i.a + 14, i.b + 14])];  // Kopf- und Fusszeile und Flugzeuge frei halten
-  const lab = items.filter((i) => !i.c.ground).sort((p, q) => (q.c.id === nearId) - (p.c.id === nearId) || q.c.label - p.c.label || p.c.dist_km - q.c.dist_km);
+  const lab = items.filter((i) => !i.c.ground && (i.c.label || i.c.id === nearId)).sort((p, q) => (q.c.id === nearId) - (p.c.id === nearId) || p.c.dist_km - q.c.dist_km);
   for (const i of lab) {
-    const big = i.c.label, near = i.c.id === nearId;
-    const off = near ? 32 : 22;
-    const fCs = `600 ${big ? 15 : 13}px "IBM Plex Mono", monospace`, fAlt = '600 13px "IBM Plex Mono", monospace';
-    const alt = big && i.c.alt_m != null ? `${fmtInt(i.c.alt_m)} m` : '';
-    ctx.font = fCs; let w = ctx.measureText(i.c.cs).width;
-    ctx.font = fAlt; w = Math.ceil(Math.max(w, ctx.measureText(alt).width)) + 15;   // Streifen links oder rechts, dazu Rand
-    const h = alt ? 38 : 20;
+    const off = i.c.id === nearId ? 32 : 22;
+    const font = '600 20px "IBM Plex Mono", monospace';
+    const alt = i.c.alt_m != null ? `${fmtInt(i.c.alt_m)} m` : '';
+    ctx.font = font;
+    const w = Math.ceil(Math.max(ctx.measureText(i.c.cs).width, ctx.measureText(alt).width)) + 15;   // Streifen links oder rechts, dazu Rand
+    const h = alt ? 50 : 28;
     const cand = [[i.a + off, i.b - h / 2, 'left'], [i.a - off, i.b - h / 2, 'right'], [i.a + off, i.b + 8, 'left'], [i.a - off, i.b + 8, 'right'],
       [i.a + off, i.b - 8 - h, 'left'], [i.a - off, i.b - 8 - h, 'right']];
     let chosen = null;
@@ -143,7 +142,6 @@ function drawAir() {
       if (!overlaps(box, boxes)) { chosen = [x, y, al, box]; break; }
     }
     if (!chosen) {
-      if (!big) continue;
       const left = i.a + off + w > W - 4, x = left ? i.a - off : i.a + off;
       const y = Math.max(60, Math.min(H - 54 - h, i.b - h / 2));
       chosen = [x, y, left ? 'right' : 'left', left ? [x - w, y, x, y + h] : [x, y, x + w, y + h]];
@@ -153,8 +151,8 @@ function drawAir() {
     ctx.fillStyle = 'rgba(12,26,36,.86)'; ctx.beginPath(); ctx.roundRect(box[0], y, w, h, 5); ctx.fill();
     ctx.fillStyle = col; ctx.fillRect(left ? x : x - 3, y, 3, h);
     const tx = left ? x + 8 : x - 8;
-    ctx.textAlign = al; ctx.font = fCs; ctx.fillStyle = '#fff'; ctx.fillText(i.c.cs, tx, y + (alt ? 16 : 14.5));
-    if (alt) { ctx.font = fAlt; ctx.fillStyle = col; ctx.fillText(alt, tx, y + 32); }
+    ctx.textAlign = al; ctx.fillStyle = '#fff'; ctx.fillText(i.c.cs, tx, y + 20.5);
+    if (alt) { ctx.fillStyle = col; ctx.fillText(alt, tx, y + 43); }
   }
 }
 
@@ -236,12 +234,11 @@ function renderDetail() {
     $('d-img').hidden = !url; $('d-noimg').hidden = !!url;
     $('d-noimg').textContent = url ? '' : (n.type_icao ? `Für ${n.type} gibt es noch kein Profil.` : 'Typ unbekannt, kein Profil vorhanden.');
   }
-  $('d-note').textContent = n.img ? n.img.note : '';
   $('v-alt').textContent = n.alt_m != null ? fmtInt(n.alt_m) : '–';
   $('d-trend').textContent = n.trend === 'steigt' ? 'Höhe · im Steigflug' : n.trend === 'sinkt' ? 'Höhe · im Sinkflug' : 'Höhe';
   $('v-spd').textContent = n.gs_kmh != null ? n.gs_kmh : '–';
   $('v-dist').textContent = fmtKm(n.dist_km);
-  $('d-dirt').textContent = n.dir;
+  $('d-dirt').textContent = n.look_dir || n.dir; $('d-up').textContent = n.look_up || '';
   $('d-needle').style.transform = `rotate(${n.bearing}deg)`;
 }
 
@@ -298,6 +295,7 @@ function renderChrome() {
   $('radar').hidden = v !== 'radar'; $('detail').hidden = v !== 'nearest';
   $('status').textContent = ST
     ? `Quelle ${ST.source} · ${ST.count} Kontakte · Daten ${Math.round(ageS())} s alt` + (ST.qnh ? ` · QNH ${ST.qnh}` : '') + (ST.error ? ` · Fehler: ${ST.error}` : '')
+      + (shown() && shown().img ? ` · Bild: ${shown().img.note}` : '')
     : (lastErr || 'Warte auf Daten …');
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

@@ -29,7 +29,7 @@ LIVERY_DIR = HERE / 'liveries'
 PROFILE_DIR = HERE / 'profiles'
 
 SITES = {
-    'erstfeld': dict(name='Erstfeld', lat=46.8189, lon=8.6503, metar='LSZH', radius_nm=40,
+    'erstfeld': dict(name='Erstfeld', lat=46.8189, lon=8.6503, elev_m=472, metar='LSZH', radius_nm=40,
                      near_km=15.0, hold_s=20, labels=5, include_heli=True,
                      night_from='00:00', night_to='06:00', night_brightness=10, day_brightness=80),
 }
@@ -64,6 +64,28 @@ def trend(ac: dict) -> str:
         if r <= -300:
             return 'sinkt'
     return 'reiseflug'
+
+
+DIR_TEXT = {'N': 'Im Norden', 'NO': 'Im Nordosten', 'O': 'Im Osten', 'SO': 'Im Südosten',
+            'S': 'Im Süden', 'SW': 'Im Südwesten', 'W': 'Im Westen', 'NW': 'Im Nordwesten'}
+
+
+def look(sector: str, dist_km: float, alt_m: float | None, elev_m: float, ground: bool = False) -> tuple[str, str]:
+    """Wohin schauen? Zwei kurze Zeilen: Himmelsrichtung und wie hoch am Himmel."""
+    where = DIR_TEXT[sector]
+    if ground:
+        return where, 'am Boden'
+    if alt_m is None:
+        return where, ''
+    deg = geo.elevation_deg(dist_km, alt_m - elev_m)
+    if deg >= 70:
+        return 'Fast senkrecht', 'über dir'
+    if deg >= 45:
+        return where, 'hoch am Himmel'
+    if deg >= 20:
+        return where, 'halbhoch am Himmel'
+    # Rund um Erstfeld reichen die Berge etwa so hoch. Ein naher Helikopter fliegt aber davor im Tal.
+    return where, 'tief, oft hinter den Bergen' if dist_km > 10 else 'tief am Himmel'
 
 
 def route_fits(rt: dict, ac: dict) -> bool:
@@ -230,11 +252,18 @@ class Tracker:
 
     @staticmethod
     def _callsign(a: dict) -> str:
-        return (a.get('flight') or '').strip() or a.get('r') or a['hex'].upper()
+        # «@» steht für ein leeres Zeichen: Manche Flugzeuge senden so ein leeres Rufzeichen
+        return (a.get('flight') or '').strip(' @') or Tracker._type_reg(a)[1] or a['hex'].upper()
+
+    @staticmethod
+    def _type_reg(a: dict) -> tuple[str | None, str | None]:
+        """Typ und Kennzeichen. Passt der Typ nicht zum Tempo, gehört der ganze Eintrag zu einem anderen Flugzeug."""
+        typ = (a.get('t') or '').upper() or None
+        return (typ, a.get('r')) if names.type_fits(typ, (a.get('gs') or 0) * 1.852) else (None, None)
 
     def _count_combos(self):
         for a in self.raw:
-            typ = (a.get('t') or '').upper()
+            typ = self._type_reg(a)[0]
             if not typ or a.get('alt_baro') == 'ground' or not self._usable(a):
                 continue
             combo = f"{names.airline_icao(self._callsign(a)) or '---'}_{typ}"
@@ -298,7 +327,7 @@ class Tracker:
             la, lo = a['lat'], a['lon']
             ground = a.get('alt_baro') == 'ground'
             x, y = geo.xy_km(c['lat'], c['lon'], la, lo)
-            typ = (a.get('t') or '').upper() or None
+            typ, reg = self._type_reg(a)
             cs = self._callsign(a)
             heli = a.get('category') == 'A7' or typ in names.HELI_TYPES
             alt = altitude_m(a, qnh)
@@ -311,7 +340,7 @@ class Tracker:
                 'alt_m': None if alt is None else int(round(alt / 10) * 10),
                 'trk': a.get('track') if a.get('track') is not None else a.get('true_heading'),
                 'gs_kmh': None if a.get('gs') is None else round(a['gs'] * 1.852),
-                'trend': trend(a), 'heli': heli, 'ground': ground, 'type': typ, 'reg': a.get('r'),
+                'trend': trend(a), 'heli': heli, 'ground': ground, 'type': typ, 'reg': reg,
                 't': round(tp, 1), 'trail': trail, 'label': False,
                 '_raw': a,
             })
@@ -350,7 +379,7 @@ class Tracker:
             'error': self.error, 'qnh': qnh,
             'view': self.view, 'night': night,
             'brightness': c['night_brightness'] if night else c['day_brightness'],
-            'count': len(contacts), 'contacts': contacts, 'nearest': detail,
+            'count': sum(not k['ground'] for k in contacts), 'contacts': contacts, 'nearest': detail,
             'selected': chosen,
         }
 
@@ -364,16 +393,20 @@ class Tracker:
             await self._enrich(missing, wait if self.running else ENRICH_WAIT_S)
         legs = self.known.get(kr) if al else None
         info = self.known.get(ka) or {}
+        if not names.type_fits(info.get('type_icao'), k['gs_kmh']):
+            info = {}
         typ = k['type'] or info.get('type_icao')
         reg = k['reg'] or info.get('reg')
         fallback = ' '.join(x for x in (info.get('manufacturer'), info.get('type')) if x) or None
         brg = geo.bearing_deg(c['lat'], c['lon'], a['lat'], a['lon'])
+        look_dir, look_up = look(geo.sector(brg), k['dist_km'], k['alt_m'], c['elev_m'], bool(k.get('ground')))
         d = {
             'id': k['id'], 'cs': k['cs'], 'flight': k['cs'], 'airline': None, 'airline_icao': al,
             'type': names.type_name(typ, fallback), 'type_icao': typ, 'reg': reg,
             'heli': k['heli'], 'operator': info.get('owner'),
             'alt_m': k['alt_m'], 'trend': k['trend'], 'gs_kmh': k['gs_kmh'],
             'dist_km': k['dist_km'], 'dir': geo.sector(brg), 'bearing': round(brg), 'trk': k['trk'],
+            'look_dir': look_dir, 'look_up': look_up,
             'kind': 'noroute', 'from': None, 'to': None, 'route_note': None,
             'elapsed_min': None, 'remaining_min': None, 'progress': None, 'dep_clock': None, 'arr_clock': None,
             'estimated': True,

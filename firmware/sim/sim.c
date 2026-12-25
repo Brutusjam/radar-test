@@ -120,6 +120,7 @@ int main(int argc, char **argv)
     model_tests(json, len);
     CHECK(fr_config_parse(cj, cl, &cfg) && fr_state_parse(json, len, &st));
     CHECK(st.n > 0 && st.has_nearest);
+    CHECK(!strcmp(st.nearest.look_dir, "Im Süden") && !strcmp(st.nearest.look_up, "hoch am Himmel"));
 
     clock_now = NULL;
     ui_set_message("Verbinde mit dem WLAN …");
@@ -135,7 +136,7 @@ int main(int argc, char **argv)
     int k = 0;
     char sel[12];
     while (k < st.n && strcmp(st.contacts[k].cs, "EDW262")) k++;
-    CHECK(k < st.n && strcmp(st.contacts[k].id, st.nearest.id));
+    CHECK(k < st.n && strcmp(st.contacts[k].id, st.nearest.id) && !st.contacts[k].label);
     ui_test_tap_at(886 + 20, 252 - 20);
     ui_selection(sel);
     CHECK(!strcmp(sel, st.contacts[k].id) && !ui_test_detail());
@@ -155,6 +156,8 @@ int main(int argc, char **argv)
     ui_test_tap_at(500, 300);                  // zurück zum Radar
     ui_selection(sel);
     CHECK(!sel[0] && !ui_test_detail());
+    s3.contacts[k].label = true;               // ein Schild haben nur die nächsten, darum hier eigens verlangt
+    ui_set_state(&s3);
     run(300);
     ui_test_tap_at(950, 252);                  // Schild
     ui_selection(sel);

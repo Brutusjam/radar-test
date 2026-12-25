@@ -34,7 +34,8 @@ typedef struct {
     float dist_km;
     fr_trend_t trend;
     char dir[8];
-    char img_url[160], img_note[64], logo_url[96];   // leer: kein Bild
+    char look_dir[24], look_up[40];    // «Im Westen», «hoch am Himmel»; leer bei einem älteren Server
+    char img_url[160], logo_url[96];   // leer: kein Bild
 } fr_nearest_t;
 
 typedef struct {
