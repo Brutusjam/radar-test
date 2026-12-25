@@ -4,7 +4,7 @@ Für das Guition **JC1060P470C** (ESP32-P4 mit ESP32-C6 für WLAN, 7 Zoll, 1024�
 
 | Teil | Ordner |
 |---|---|
-| Anzeige: Radar, Detailansicht, WLAN-Einrichtung, Auswerten der Serverantworten | `components/ui/` |
+| Anzeige: Radar, Detailansicht, Tagesseite, WLAN-Einrichtung, Auswerten der Serverantworten | `components/ui/` |
 | Bildschirm, Touch, Beleuchtung | `main/board.c` |
 | WLAN, Uhrzeit, HTTPS zum Server, Lebenszeichen | `main/net.c` |
 | Updates über das Internet: laden, prüfen, umschalten | `main/ota.c` |

@@ -92,6 +92,10 @@ static void model_tests(const char *state, size_t len)
     const char *odd = "{\"now\":5,\"contacts\":[null,7,{\"id\":12,\"cs\":null,\"trk\":\"x\",\"trail\":[[1],[2,3],4]}],\"nearest\":{\"from\":null,"
                       "\"progress\":9,\"type\":\"äääääääääääääääääääääääääääääääääääääääää\",\"img\":null}}";
     CHECK(fr_state_parse(odd, strlen(odd), &s) && s.n == 1 && s.contacts[0].n_trail == 1 && s.has_nearest);
+    CHECK(!s.has_today && !s.view_today);
+    const char *day = "{\"now\":5,\"contacts\":[],\"view\":\"today\",\"today\":{\"count\":-3,\"farthest\":null,\"biggest\":7,\"last\":[null,{},{\"clock\":\"12:34:56:78\"},{},{},{},{}]}}";
+    CHECK(fr_state_parse(day, strlen(day), &s) && s.has_today && s.view_today && s.today.count == 0 && s.today.n == 5 && !s.today.far_title[0]);
+    CHECK(fr_state_parse(odd, strlen(odd), &s));
     CHECK(s.nearest.progress == 1 && strlen(s.nearest.type) == 62 && !s.nearest.route);
     fr_config_t c;
     CHECK(fr_config_parse("{\"poll_s\":0,\"radar\":{\"px_per_km\":0}}", 39, &c) && c.poll_s == 1 && c.px_per_km == 10);
@@ -207,6 +211,82 @@ int main(int argc, char **argv)
     ui_set_state(s2);
     shot("06_detail_heli");
     ui_test_tap();
+
+    // Hinweis «zum ersten Mal», auch wenn er zu lang ist
+    *s2 = st;
+    strcpy(s2->nearest.first, "Zum ersten Mal über Erstfeld: Airbus A380 und Emirates");
+    ui_set_state(s2);
+    ui_test_tap();
+    run(1500);
+    CHECK(ui_test_detail());
+    shot("06b_zum_ersten_mal");
+    memset(s2->nearest.first, 'M', sizeof s2->nearest.first - 1);
+    ui_set_state(s2);
+    shot("06c_hinweis_lang");
+    ui_test_tap();
+
+    // Bilder der Tagesseite: jedes nur einmal, geladene bleiben beim Nachrutschen, gescheiterte blockieren die übrigen nicht
+    static char have[FR_MAX_LAST][160], failed[FR_MAX_LAST][160];
+    fr_today_t d = st.today;
+    for (int i = 0; i < 5; i++) snprintf(d.last[i].pic, sizeof d.last[i].pic, "/%c", "ABBCD"[i]);
+    CHECK(fr_row_slot(&d, 0, have, failed) == 0);
+    strcpy(failed[0], "/A");
+    CHECK(fr_row_slot(&d, 0, have, failed) == 0 && fr_row_slot(&d, 1, have, failed) == 1);
+    strcpy(have[1], "/B");
+    CHECK(fr_row_slot(&d, 1, have, failed) == -1 && fr_row_slot(&d, 2, have, failed) == -1 && fr_row_slot(&d, 3, have, failed) == 2);
+    strcpy(have[0], "/A"); failed[0][0] = 0; strcpy(have[2], "/C"); strcpy(have[3], "/D"); strcpy(have[4], "/alt");
+    strcpy(d.last[4].pic, "/E");               // D fällt weg, E kommt dazu
+    CHECK(fr_row_slot(&d, 4, have, failed) == 3 && fr_row_slot(&d, 3, have, failed) == -1);
+    d.last[4].pic[0] = 0;
+    CHECK(fr_row_slot(&d, 4, have, failed) == -1);
+    for (int i = 0; i < 5; i++) {
+        char f[16];
+        snprintf(f, sizeof f, "row%d.bin", i);
+        CHECK(st.today.last[i].pic[0] && pic((ui_pic_t)(UI_PIC_ROW + 4 - i), f, st.today.last[i].pic));
+    }
+
+    // Tagesseite: in ruhigen Zeiten von selbst, sonst über das Schild oben links
+    CHECK(st.has_today && st.today.n == 5 && st.today.count >= 5 && st.today.far_title[0] && st.today.big_title[0]);
+    ui_test_tap_at(100, 30);
+    CHECK(ui_test_today() && !ui_test_detail());
+    shot("12_heute");
+    ui_test_tap_at(500, 300);
+    CHECK(!ui_test_today() && !ui_test_detail());
+    ms += (uint32_t)cfg.manual_view_s * 1000;
+    *s2 = st;
+    s2->view_today = true;
+    ui_set_state(s2);
+    CHECK(ui_test_today());
+    memset(&s2->today, 0, sizeof s2->today);
+    ui_set_state(s2);
+    shot("12b_heute_leer");
+    s2->today = st.today;
+    s2->today.last[1].first = true;
+    memset(s2->today.far_title, 'W', sizeof s2->today.far_title - 1);
+    memset(s2->today.big_sub, 'W', sizeof s2->today.big_sub - 1);
+    memset(s2->today.last[0].title, 'W', sizeof s2->today.last[0].title - 1);
+    memset(s2->today.last[0].type, 'W', sizeof s2->today.last[0].type - 1);
+    memset(s2->today.last[0].route, 'W', sizeof s2->today.last[0].route - 1);
+    ui_set_state(s2);
+    shot("12c_heute_lang");
+    s2->view_nearest = true;                   // ein Flugzeug in der Nähe geht vor
+    s2->view_today = false;
+    ui_set_state(s2);
+    CHECK(ui_test_detail() && !ui_test_today());
+    s2->view_nearest = false;
+    s2->has_today = false;                     // älterer Server ohne Tagesseite
+    s2->view_today = true;
+    ui_set_state(s2);
+    CHECK(!ui_test_today());
+    ui_set_state(&st);
+
+    CHECK(pic(UI_PIC_ROW, "row0.bin", "/anderes"));   // Bild wird ersetzt, während die Seite zu ist
+    ui_test_tap_at(100, 30);
+    shot("12d_heute_bild_fehlt");
+    CHECK(ui_test_today());
+    ui_test_tap();
+    ms += (uint32_t)cfg.manual_view_s * 1000;
+    ui_set_state(&st);
 
     // Nacht, veraltet, offline
     CHECK(ui_brightness() == st.brightness);

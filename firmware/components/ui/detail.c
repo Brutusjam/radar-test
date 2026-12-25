@@ -77,18 +77,9 @@ static void flaps_create(lv_obj_t *p, int row, int x)
 
 // ---------- Aufbau ----------
 static lv_obj_t *l_site, *l_live, *route, *noroute, *city[2], *l_el, *l_rem, *done, *plane, *l_dep, *l_arr;
-static lv_obj_t *l_kind, *l_type, *air, *logo, *t_air, *t_type, *l_sub, *img, *noimg, *v[3], *u[3], *l_trend, *l_dir, *l_up, *needle;
+static lv_obj_t *l_kind, *l_type, *air, *logo, *t_air, *t_type, *l_sub, *img, *noimg, *v[3], *u[3], *l_trend, *l_dir, *l_up, *needle, *first, *l_first;
 static raster_t r_plane, r_needle;
 static int needle_deg = -1;
-
-static lv_obj_t *dotted(lv_obj_t *p, const lv_font_t *f, uint32_t col, int x, int y, int w)
-{
-    lv_obj_t *l = ui_label(p, f, col, "");
-    lv_obj_set_pos(l, x, y);
-    lv_obj_set_size(l, w, lv_font_get_line_height(f));
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-    return l;
-}
 
 static lv_obj_t *bar(lv_obj_t *p, int x, int y, int w, int h, uint32_t col, int radius)
 {
@@ -132,7 +123,7 @@ void detail_create(lv_obj_t *p)
         lv_obj_set_style_line_rounded(ln, true, 0);
         lv_obj_set_style_line_color(ln, lv_color_hex(C_INK), 0);
         lv_obj_set_pos(ln, 275, 35);
-        city[i] = dotted(route, &fr_sans17b, C_INK, X0 + i * 290, 101, i ? 240 : 270);
+        city[i] = ui_dotted(route, &fr_sans17b, C_INK, X0 + i * 290, 101, i ? 240 : 270);
     }
     l_el = ui_label(route, &fr_sans15b, C_INK, "");
     lv_obj_set_pos(l_el, PROG_X, 10);
@@ -164,7 +155,7 @@ void detail_create(lv_obj_t *p)
     l_kind = ui_label(noroute, &fr_sans13, 0x8a887f, "");
     lv_obj_set_pos(l_kind, X0, 0);
     lv_obj_set_style_text_letter_space(l_kind, 2, 0);
-    l_type = dotted(noroute, &fr_sans46b, C_INK, X0, 20, XR - X0);
+    l_type = ui_dotted(noroute, &fr_sans46b, C_INK, X0, 20, XR - X0);
 
     // Airline und Typ
     air = ui_box(p, 0, 198, UI_W, 58);
@@ -174,7 +165,7 @@ void detail_create(lv_obj_t *p)
     lv_obj_set_style_clip_corner(logo, true, 0);
     t_air = ui_label(air, &fr_sans30b, C_INK, "");
     t_type = ui_label(air, &fr_sans30, C_INK, "");
-    l_sub = dotted(air, &fr_sans15, 0x6d6b64, X0, 37, XR - X0);
+    l_sub = ui_dotted(air, &fr_sans15, 0x6d6b64, X0, 37, XR - X0);
 
     // Fusszeile
     value(p, 0, X0, "m");
@@ -197,6 +188,19 @@ void detail_create(lv_obj_t *p)
     lv_obj_set_pos(needle, XR - 42, 532);
     l_dir = ui_label(p, &fr_sans22b, C_INK, "");
     l_up = ui_label(p, &fr_sans20, 0x3c3b37, "");      // Lage beider Zeilen: detail_update()
+
+    // «Zum ersten Mal über Erstfeld: …», oben in der Mitte
+    first = ui_box(p, 0, 0, LV_SIZE_CONTENT, 30);
+    lv_obj_align(first, LV_ALIGN_TOP_MID, 0, 17);
+    lv_obj_set_style_bg_opa(first, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(first, lv_color_hex(C_NEW), 0);
+    lv_obj_set_style_radius(first, 15, 0);
+    lv_obj_set_style_pad_hor(first, 14, 0);
+    l_first = ui_label(first, &fr_sans15b, 0xffffff, "");
+    lv_obj_align(l_first, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_set_style_max_width(l_first, 534, 0);
+    lv_obj_set_style_max_height(l_first, lv_font_get_line_height(&fr_sans15b), 0);
+    lv_label_set_long_mode(l_first, LV_LABEL_LONG_MODE_DOTS);
 }
 
 void detail_head(const char *site, const char *live)
@@ -231,6 +235,8 @@ static void flight_no(char *dst, size_t n, const char *f)
 void detail_update(const fr_nearest_t *n)
 {
     char s[200];
+    ui_text(l_first, n->first);
+    ui_show(first, n->first[0] != 0);
     ui_show(route, n->route);
     ui_show(noroute, !n->route);
     if (n->route) {

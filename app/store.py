@@ -13,9 +13,12 @@ import time
 from pathlib import Path
 
 DEVICE_RE = re.compile(r'^[a-z0-9][a-z0-9-]{1,31}$')
+PASSES_KEEP_S = 30 * 86400      # ältere Überflüge werden beim Start gelöscht
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cache (kind TEXT, key TEXT, expires REAL, value TEXT, PRIMARY KEY (kind, key));
 CREATE TABLE IF NOT EXISTS combos (site TEXT, combo TEXT, hex TEXT, first_seen REAL, PRIMARY KEY (site, combo, hex));
+CREATE TABLE IF NOT EXISTS passes (site TEXT, hex TEXT, start REAL, last REAL, data TEXT, PRIMARY KEY (site, hex, start));
+CREATE TABLE IF NOT EXISTS firsts (site TEXT, kind TEXT, key TEXT, first_seen REAL, PRIMARY KEY (site, kind, key));
 CREATE TABLE IF NOT EXISTS devices (name TEXT PRIMARY KEY, key_hash TEXT UNIQUE, created REAL, last_seen REAL, last_body TEXT);
 CREATE TABLE IF NOT EXISTS firmware (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT, size INTEGER, sha256 TEXT, created REAL);
 """
@@ -69,6 +72,20 @@ class Store:
 
     def combo_add(self, site: str, combo: str, hex_id: str):
         self._q('INSERT OR IGNORE INTO combos VALUES (?,?,?,?)', site, combo, hex_id, time.time())
+
+    # ---------- Überflüge im Nahbereich ----------
+    def passes(self, site: str, since: float) -> list[dict]:
+        self._q('DELETE FROM passes WHERE last < ?', time.time() - PASSES_KEEP_S)
+        return [json.loads(r[0]) for r in self._q('SELECT data FROM passes WHERE site=? AND last>=? ORDER BY start', site, since)]
+
+    def pass_put(self, site: str, p: dict):
+        self._q('INSERT OR REPLACE INTO passes VALUES (?,?,?,?,?)', site, p['hex'], p['start'], p['last'], json.dumps(p))
+
+    def firsts(self, site: str) -> list[tuple[str, str, float]]:
+        return self._q('SELECT kind, key, first_seen FROM firsts WHERE site=?', site)
+
+    def first_add(self, site: str, kind: str, key: str, ts: float):
+        self._q('INSERT OR IGNORE INTO firsts VALUES (?,?,?,?)', site, kind, key, ts)
 
     # ---------- Geräte ----------
     def device_add(self, name: str) -> str:

@@ -245,6 +245,20 @@ def bitmap_logo(req: Request, code: str, fmt: Literal['bin', 'png']):
     return _bitmap(req, render.svg_bitmap(logo_text(code), render.LOGO_PX, fmt), fmt)
 
 
+@app.get('/api/v1/bitmap/row.{fmt}')
+def bitmap_row(req: Request, fmt: Literal['bin', 'png'], img: str = '', logo: str = ''):
+    """Logo und Flugzeug nebeneinander, für die Liste der Tagesseite. img: Name eines Profils oder Datei einer Livery."""
+    profile = photo = None
+    if '.' in img:
+        f = LIVERY_DIR / img
+        if not LIVERY_RE.match(img) or not f.is_file():
+            raise HTTPException(404, 'Keine Livery')
+        photo = str(f)
+    elif img:
+        profile = profile_text(img, None)
+    return _bitmap(req, render.row_bitmap(profile, photo, logo_text(logo) if logo else None, fmt), fmt)
+
+
 @app.get('/api/v1/bitmap/livery/{fname}.{fmt}')
 def bitmap_livery(req: Request, fname: str, fmt: Literal['bin', 'png']):
     f = LIVERY_DIR / fname

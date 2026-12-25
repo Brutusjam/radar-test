@@ -5,8 +5,9 @@ import xml.etree.ElementTree as ET
 import pytest
 from fastapi.testclient import TestClient
 
-from app import geo, names, state
+from app import geo, names, state, today
 from app.demo import DemoSource
+from app.store import Store
 
 ERST = (46.8189, 8.6503)
 
@@ -164,7 +165,7 @@ def test_logo_code():
 
 def test_logo_without_route():
     t = state.Tracker('erstfeld', DemoSource(*ERST), 0)
-    asyncio.run(t.state())
+    n = asyncio.run(t.state())
     src = t.src
     by_cs = {}
     for cs in ('SAZ21', 'HBFXA', 'HBCXY'):
@@ -459,3 +460,110 @@ def test_leeres_rufzeichen():
     s, _ = _state(_Flug(flight='@@@@@@@@', r='TC-LSZ', t='A21N'))
     assert s['contacts'][0]['cs'] == 'TC-LSZ' and s['nearest']['cs'] == 'TC-LSZ'
     assert _state(_Flug(flight='@@@@@@@@', r=None, t=None))[0]['contacts'][0]['cs'] == '440259'
+
+
+# ---------- Heute über Erstfeld ----------
+TAG = 1766660400.0         # 25.12.2025, 12:00 in Erstfeld
+
+
+def _d(hx='4b1a01', **kw):
+    """Einzelheiten, wie Tracker._detail() sie liefert."""
+    return {'id': hx, 'cs': 'SWR288', 'flight': 'LX288', 'reg': 'HB-JNA', 'type': 'Boeing 777-300ER', 'type_icao': 'B77W', 'heli': False,
+            'carrier': 'Swiss', 'airline_short': 'Swiss', 'dist_km': 8.0, 'kind': 'route', 'from': {'city': 'Zürich'},
+            'to': {'city': 'Johannesburg'}, 'to_km': 8364, 'logo': '/api/v1/logo/SWR.svg',
+            'img': {'url': '/api/v1/img/B77W_SWISS.svg?reg=HB-JNA'}, **kw}
+
+
+def test_heute_zaehlt_ueberfluege(monkeypatch):
+    monkeypatch.setattr(today.time, 'time', lambda: TAG)
+    t = today.Today('erstfeld', 'Erstfeld')
+    leer = t.summary(TAG)
+    assert leer == {'count': 0, 'farthest': None, 'biggest': None, 'last': []}
+    for i, km in enumerate((9.0, 3.0, 7.0)):                            # ein Vorbeiflug, dreimal gesehen
+        t.seen(_d(dist_km=km), TAG + 10 * i)
+    s = t.summary(TAG + 60)
+    assert s['count'] == 1 and t.passes[0]['t'] == TAG + 10             # Zeit des kleinsten Abstands
+    assert s['farthest'] == {'title': 'Johannesburg', 'sub': "8'364 km · LX 288 · Swiss"}
+    assert s['biggest'] == {'title': 'Boeing 777-300ER', 'sub': '73,9 m lang · LX 288 · Swiss'}
+    assert s['last'][0] == {'clock': '12:00', 'title': 'LX 288 · Swiss', 'type': 'Boeing 777-300ER', 'route': 'Zürich – Johannesburg', 'first': True,
+                            'pic_bin': '/api/v1/bitmap/row.bin?img=B77W_SWISS&logo=SWR'}
+    t.seen(_d(), TAG + 20 + today.GAP_S)                                # kurz weg: derselbe Überflug
+    assert t.summary(TAG)['count'] == 1
+    t.seen(_d(), TAG + 1000 + 2 * today.GAP_S)                          # später zurück: ein neuer
+    assert t.summary(TAG)['count'] == 2
+    # ohne Strecke, Helikopter zählen, sind aber nie das grösste Flugzeug
+    heli = dict(kind='noroute', to=None, to_km=None, carrier='Rega', type='Airbus H145', type_icao='EC45', heli=True, cs='SAZ21', flight='SAZ21')
+    for i in range(6):
+        t.seen(_d(f'h{i}', **{'from': None}, **heli), TAG + 5000 + i)
+    s = t.summary(TAG + 5010)
+    assert s['count'] == 8 and len(s['last']) == 5 and s['last'][0]['title'] == 'SAZ21 · Rega' and s['last'][0]['route'] == ''
+    assert s['biggest']['title'] == 'Boeing 777-300ER'
+    # Um Mitternacht beginnt die Zählung neu
+    morgen = today.midnight(TAG) + 86400
+    assert t.summary(morgen + 1)['count'] == 0
+    t.seen(_d('neu'), morgen + 3600)
+    assert t.summary(morgen + 3600)['count'] == 1 and len(t.passes) == 1
+
+
+def test_strecke_kommt_spaeter_und_bleibt():
+    t = today.Today('erstfeld', 'Erstfeld')
+    ohne = dict(kind='noroute', to=None, to_km=None, flight='SWR288', **{'from': None})
+    t.seen(_d(**ohne), TAG)
+    t.seen(_d(), TAG + 10)
+    t.seen(_d(**ohne), TAG + 20)
+    p = t.passes[0]
+    assert len(t.passes) == 1 and p['route'] == 'Zürich – Johannesburg' and p['title'] == 'LX 288 · Swiss'
+    t.seen(_d('4b4c24', cs='HBVSA', flight='HBVSA', reg='HB-VSA', carrier=None, airline_short=None, **{k: v for k, v in ohne.items() if k != 'flight'}), TAG)
+    assert t.passes[1]['title'] == 'HB-VSA'
+
+
+def test_groesstes_flugzeug():
+    assert set(names.SIZE_M) <= set(names.TYPE_NAMES) and not set(names.SIZE_M) & names.HELI_TYPES
+    def a(x): return names.SIZE_M[x][0] * names.SIZE_M[x][1]
+    assert a('A388') > a('B748') > a('B77W') > a('A359') > a('A321') > a('PC12') > a('C172')
+
+
+def test_zum_ersten_mal(monkeypatch, tmp_path):
+    now = [TAG]
+    monkeypatch.setattr('time.time', lambda: now[0])
+    st = Store(str(tmp_path / 'x.sqlite3'))
+    t = today.Today('erstfeld', 'Erstfeld', st)
+    t.seen(_d(), TAG)
+    assert t.hint('4b1a01', TAG) is None                                # erste Woche: nur merken
+    now[0] = spaeter = TAG + today.LEARN_S + 60
+    t = today.Today('erstfeld', 'Erstfeld', st)                         # überlebt einen Neustart
+    t.seen(_d(), spaeter)
+    assert t.hint('4b1a01', spaeter) is None
+    a380 = dict(type='Airbus A380', type_icao='A388', carrier='Emirates')
+    t.seen(_d('896001', **a380), spaeter)
+    t.seen(_d('896001', **a380), spaeter + 10)
+    assert t.hint('896001', spaeter + 10) == 'Zum ersten Mal über Erstfeld: Airbus A380 und Emirates'
+    t = today.Today('erstfeld', 'Erstfeld', st)
+    assert t.hint('896001', spaeter + 20) and t.summary(spaeter)['count'] == 2
+    t.seen(_d('896002', **a380), spaeter + 30)                          # der zweite ist nichts Neues mehr
+    assert t.hint('896002', spaeter + 30) is None and t.hint('fremd', spaeter) is None
+    st.close()
+
+
+def test_tagesseite_in_ruhigen_zeiten(monkeypatch):
+    now = [TAG]
+    monkeypatch.setattr('time.time', lambda: now[0])
+    src = _Flug({'type_icao': 'A319', 'owner': 'easyJet Europe'}, t='A319')
+    t = state.Tracker('erstfeld', src, 0)
+
+    def view(lat, dt=1):
+        now[0] += dt
+        src.ac['lat'] = lat
+        return asyncio.run(t.state())['view']
+    assert view(47.4) == 'radar'                                        # weit weg, heute aber noch nichts zu zeigen
+    assert view(47.4, 90) == 'radar'
+    assert view(46.9) == 'nearest' and view(47.0, 30) == 'radar'
+    assert view(47.4) == 'radar' and view(47.4, 30) == 'radar'          # erst nach einer Minute Ruhe
+    assert view(47.4, 31) == 'today'
+    assert view(47.0) == 'radar'                                        # 20 km: das Radar ist wieder interessant
+    assert view(47.4) == 'radar' and view(47.4, 61) == 'today' and view(46.9) == 'nearest'
+    n = asyncio.run(t.state())
+    assert n['today']['count'] == 1 and n['nearest']['first'] == 'Zum ersten Mal über Erstfeld: Airbus A319 und easyJet'
+    src.ac.update(hex='4b0001', alt_baro='ground')
+    n = asyncio.run(t.state())
+    assert n['today']['count'] == 1                                     # am Boden zählt nicht

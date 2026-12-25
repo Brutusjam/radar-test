@@ -25,6 +25,7 @@ LV_FONT_DECLARE(fr_num24)
 #define C_PAPER 0xf5f4ef
 #define C_RADAR 0x161c22
 #define C_MAP 0x344553         // Grund der Karte, bis das Bild da ist
+#define C_NEW 0xb3261e         // «zum ersten Mal»
 #define C_PILL 0x0c1a24
 #define C_RIM 0x0a141c         // dunkler Rand um Flugzeuge und Spuren, trennt sie vom Relief
 #define PILL_OPA 219
@@ -50,6 +51,7 @@ lv_obj_t *ui_box(lv_obj_t *parent, int x, int y, int w, int h);         // durch
 lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *f, uint32_t color, const char *text);
 void ui_text(lv_obj_t *label, const char *text);                        // zeichnet nur bei Änderung neu
 void ui_show(lv_obj_t *o, bool on);
+lv_obj_t *ui_dotted(lv_obj_t *p, const lv_font_t *f, uint32_t col, int x, int y, int w);   // eine Zeile, zu Langes endet mit …
 
 void air_create(lv_obj_t *parent);
 void air_update(void);         // neuer Zustand
@@ -60,5 +62,10 @@ void detail_create(lv_obj_t *parent);
 void detail_update(const fr_nearest_t *n);
 void detail_pic_changed(ui_pic_t which);
 void detail_head(const char *site, const char *live);
+
+void today_create(lv_obj_t *parent);
+void today_update(const fr_today_t *t);
+void today_pic_changed(ui_pic_t which);
+void today_head(const char *site, const char *live);
 
 void setup_create(lv_obj_t *parent);

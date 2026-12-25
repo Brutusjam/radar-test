@@ -8,7 +8,7 @@
 #define UI_W 1024
 #define UI_H 600
 
-typedef enum { UI_PIC_MAP, UI_PIC_PROFILE, UI_PIC_LOGO, UI_PIC_COUNT } ui_pic_t;
+typedef enum { UI_PIC_MAP, UI_PIC_PROFILE, UI_PIC_LOGO, UI_PIC_ROW, UI_PIC_COUNT = UI_PIC_ROW + FR_MAX_LAST } ui_pic_t;
 
 typedef struct {
     char ssid[33];
@@ -44,4 +44,5 @@ void ui_setup_result(bool ok, const char *msg);
 void ui_test_tap(void);                                  // neben alle Flugzeuge
 void ui_test_tap_at(int x, int y);
 bool ui_test_detail(void);                               // Detailansicht offen
+bool ui_test_today(void);                                // Tagesseite offen
 void ui_test_select(int i);

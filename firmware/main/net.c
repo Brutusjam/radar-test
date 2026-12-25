@@ -510,6 +510,12 @@ static void task(void *arg)
                 need_picture(UI_PIC_LOGO, n->logo_url, have[UI_PIC_LOGO], failed[UI_PIC_LOGO], &retry[UI_PIC_LOGO]);
                 need_picture(UI_PIC_PROFILE, n->img_url, have[UI_PIC_PROFILE], failed[UI_PIC_PROFILE], &retry[UI_PIC_PROFILE]);
             }
+            for (int i = 0; i < st->today.n; i++) {
+                int k = fr_row_slot(&st->today, i, &have[UI_PIC_ROW], &failed[UI_PIC_ROW]);
+                if (k < 0) continue;
+                k += UI_PIC_ROW;
+                need_picture((ui_pic_t)k, st->today.last[i].pic, have[k], failed[k], &retry[k]);
+            }
         }
         if (fails) continue;
         if (now_s() >= next_refresh) next_refresh = now_s() + (get_config(map_url, sizeof map_url) ? REFRESH_S : 60);

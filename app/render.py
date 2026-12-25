@@ -17,14 +17,17 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 import resvg_py
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 ET.register_namespace('xlink', 'http://www.w3.org/1999/xlink')
 W, H = 1024, 600
 PAPER = '#f5f4ef'           # Hintergrund der Detailansicht
+PERSON = '#6f6c64'          # Farbe der Massstabsfigur in den Profilen
 PROFILE_PX = (840, 250)
 LOGO_PX = (203, 58)         # grösste Breite, feste Höhe
+ROW_PX = (280, 56)          # Zeile der Tagesseite: links das Logo, rechts das Flugzeug
+ROW_LOGO, ROW_PLANE = (104, 37), (150, 54)
 FONT_DIR = os.environ.get('FONT_DIR', '')   # im Container gesetzt; lokal gelten die Schriften des Systems
 RELIEF = Path(__file__).parent / 'static' / 'relief.jpg'
 LV_MAGIC, LV_RGB565 = 0x19, 0x12
@@ -113,6 +116,49 @@ def svg_bitmap(svg: str, box: tuple[int, int], fmt: str) -> bytes:
 def photo_bitmap(path: str, _mtime: float, box: tuple[int, int], fmt: str) -> bytes:
     img = Image.open(path).convert('RGBA')
     return encode(_flatten(img.resize(fit(*img.size, box), Image.Resampling.LANCZOS), PAPER), fmt)
+
+
+def plane_only(svg: str) -> str:
+    """Profil ohne Boden, Schatten, Massstabsfigur und Masslinie. Das Flugzeug liegt in Gruppen mit transform."""
+    root = ET.fromstring(svg)
+    for e in list(root):
+        if not e.get('transform') and not e.tag.endswith('}defs'):
+            root.remove(e)
+    for parent in list(root.iter()):        # die Figur steht je nach Profil daneben oder in derselben Gruppe
+        for e in [e for e in parent if e.tag.endswith('}g') and e.get('fill') == PERSON]:
+            parent.remove(e)
+    return ET.tostring(root, encoding='unicode')
+
+
+def _photo(path: str) -> Image.Image:
+    if path.endswith('.svg'):
+        svg = Path(path).read_text(encoding='utf-8')
+        return _png(fix_strokes(svg, 0.5), *fit(*svg_size(svg), (1680, 500)))
+    return Image.open(path).convert('RGBA')
+
+
+def _small(img: Image.Image, box: tuple[int, int]) -> Image.Image:
+    img = img.crop(img.getchannel('A').getbbox())
+    return img.resize(fit(*img.size, box), Image.Resampling.LANCZOS)
+
+
+@lru_cache(maxsize=64)
+def row_bitmap(profile: str | None, photo: str | None, logo: str | None, fmt: str) -> bytes:
+    """Kleines Bild für einen Überflug der Tagesseite. profile und logo sind SVG-Texte, photo ist ein Pfad."""
+    out = Image.new('RGBA', ROW_PX)
+    if logo:
+        w, h = svg_size(logo)
+        size = fit(w, h, (ROW_LOGO[0] * 4, ROW_LOGO[1] * 4))
+        big = _png(logo, *size)
+        mask = Image.new('L', size)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), 20, fill=255)
+        big.putalpha(ImageChops.multiply(big.getchannel('A'), mask))
+        im = big.resize(fit(w, h, ROW_LOGO), Image.Resampling.LANCZOS)
+        out.alpha_composite(im, (0, (ROW_PX[1] - im.height) // 2))
+    if profile or photo:
+        im = _small(_png(fix_strokes(plane_only(profile), 0.5), 1680, 500) if profile else _photo(photo), ROW_PLANE)
+        out.alpha_composite(im, (ROW_PX[0] - ROW_PLANE[0] + (ROW_PLANE[0] - im.width) // 2, (ROW_PX[1] - im.height) // 2))
+    return encode(_flatten(out, PAPER), fmt)
 
 
 # ---------- Karte: gleiche Zeichnung wie drawMap() in static/app.js ----------

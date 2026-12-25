@@ -32,6 +32,7 @@
     <!-- Nächstes Flugzeug -->
     <section id="detail" class="view" hidden>
       <div class="d-head"><div>Der Himmel über <span id="d-site">Erstfeld</span></div><div id="d-live">Live --:--</div></div>
+      <div id="d-first" class="d-first" hidden></div>
 
       <div id="d-route" class="d-route">
         <div class="d-ap"><div class="flaps big" id="f-from"></div><div class="d-city" id="c-from"></div></div>
@@ -68,13 +69,25 @@
       </div>
     </section>
 
+    <!-- Heute: für ruhige Zeiten -->
+    <section id="today" class="view" hidden>
+      <div class="d-head"><div>Heute über <span id="t-site">Erstfeld</span></div><div id="t-live">Live --:--</div></div>
+      <div class="t-top">
+        <div class="t-count"><div class="t-num" id="t-count">0</div><div class="t-cap" id="t-countl">Überflüge</div></div>
+        <div class="t-fact"><div class="t-cap">Weitestes Reiseziel</div><div class="t-big" id="t-far"></div><div class="t-sub" id="t-fars"></div></div>
+        <div class="t-fact"><div class="t-cap">Grösstes Flugzeug</div><div class="t-big" id="t-max"></div><div class="t-sub" id="t-maxs"></div></div>
+      </div>
+      <div class="t-cap t-lcap">Zuletzt vorbeigekommen</div>
+      <div id="t-list"></div>
+    </section>
+
     <div id="dim"></div>
   </div>
 </main>
 
 <nav id="controls" aria-label="Steuerung der Vorschau">
   <div class="grp"><span>Ansicht</span>
-    <button data-view="auto" class="on">Automatisch</button><button data-view="radar">Radar</button><button data-view="nearest">Nächstes</button></div>
+    <button data-view="auto" class="on">Automatisch</button><button data-view="radar">Radar</button><button data-view="nearest">Nächstes</button><button data-view="today">Heute</button></div>
   <div class="grp"><span>Nacht</span>
     <button data-night="auto" class="on">Automatisch</button><button data-night="on">Ein</button><button data-night="off">Aus</button></div>
   <div class="grp"><span>Daten</span>
@@ -82,7 +95,7 @@
   <div class="status" id="status">–</div>
   <a id="json" href="/api/v1/state" target="_blank" rel="noopener">JSON</a>
 </nav>
-<p class="hint">Ein Flugzeug antippen zeigt seine Einzelheiten, sonst irgendwo das nächste; nochmals antippen führt zurück zum Radar. Nach 2 Minuten gilt wieder die Automatik. Karte: © swisstopo, BAFU, ASTRA</p>
+<p class="hint">Ein Flugzeug antippen zeigt seine Einzelheiten, sonst irgendwo das nächste; nochmals antippen führt zurück zum Radar. Das Schild «RADAR» oben links öffnet die Tagesseite. Nach 2 Minuten gilt wieder die Automatik. Karte: © swisstopo, BAFU, ASTRA</p>
 <script src="/static/app.js"></script>
 </body>
 </html>
