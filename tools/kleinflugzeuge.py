@@ -62,10 +62,10 @@ def wheel(x, r, leg):
             f'<circle cx="{fmt(x)}" cy="{fmt(-r)}" r="{fmt(r * 0.42)}" fill="#9a978f"></circle>')
 
 
-def svg(code, spec, under, inside, over):
+def svg(code, spec, under, inside, over, scheme='NEUTRAL'):
     """Setzt ein Profil zusammen. under: vor dem Rumpf (Rotoren hinten), inside: im Rumpf
     beschnitten, over: darüber (Fahrwerk, Rotoren vorne)."""
-    pid = f'p{code.lower()}neutral'
+    pid = f'p{code.lower()}{scheme.lower()}'
     x0, x1, top = spec['extent']
     k = min(764 / (x1 - x0), 202 / top)
     tx = 438 - (x0 + x1) / 2 * k
@@ -101,7 +101,7 @@ def svg(code, spec, under, inside, over):
            f'<line x1="{nose:.3f}" y1="230" x2="392" y2="230"></line><line x1="484" y1="230" x2="{tail:.3f}" y2="230"></line></g>'
            '<text x="438" y="235" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="600" '
            f'fill="#55534d">Länge {length} m</text></svg>')
-    (PROFILES / f'{code}_NEUTRAL.svg').write_text(out, encoding='utf-8')
+    (PROFILES / f'{code}_{scheme}.svg').write_text(out, encoding='utf-8')
 
 
 # --- Airbus H125 (AS350 B3e): Rumpflänge 10,93 m, Höhe 3,14 m, Rotor 10,69 m, Heckrotor 1,86 m ----

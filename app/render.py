@@ -150,8 +150,8 @@ def row_bitmap(profile: str | None, photo: str | None, logo: str | None, fmt: st
         w, h = svg_size(logo)
         size = fit(w, h, (ROW_LOGO[0] * 4, ROW_LOGO[1] * 4))
         big = _png(logo, *size)
-        mask = Image.new('L', size)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), 20, fill=255)
+        mask = Image.new('L', big.size)       # resvg rundet die Höhe selbst, sie kann um ein Pixel abweichen
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, big.width - 1, big.height - 1), 20, fill=255)
         big.putalpha(ImageChops.multiply(big.getchannel('A'), mask))
         im = big.resize(fit(w, h, ROW_LOGO), Image.Resampling.LANCZOS)
         out.alpha_composite(im, (0, (ROW_PX[1] - im.height) // 2))

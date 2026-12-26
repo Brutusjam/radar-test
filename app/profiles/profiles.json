@@ -193,5 +193,65 @@
   "name": "Robin DR400",
   "length": 6.96,
   "span": 8.72
+ },
+ "B772": {
+  "name": "Boeing 777-200",
+  "length": 63.73,
+  "span": 60.93
+ },
+ "CRJX": {
+  "name": "Bombardier CRJ1000",
+  "length": 39.13,
+  "span": 26.18
+ },
+ "A388": {
+  "name": "Airbus A380-800",
+  "length": 72.72,
+  "span": 79.75
+ },
+ "C56X": {
+  "name": "Cessna Citation XLS+",
+  "length": 16.0,
+  "span": 17.17
+ },
+ "E55P": {
+  "name": "Embraer Phenom 300",
+  "length": 15.64,
+  "span": 15.91
+ },
+ "GLEX": {
+  "name": "Bombardier Global 6000",
+  "length": 30.3,
+  "span": 28.65
+ },
+ "B763": {
+  "name": "Boeing 767-300",
+  "length": 54.94,
+  "span": 47.57
+ },
+ "B764": {
+  "name": "Boeing 767-400",
+  "length": 61.37,
+  "span": 51.92
+ },
+ "CL60": {
+  "name": "Bombardier Challenger 605",
+  "length": 20.85,
+  "span": 19.61
+ },
+ "B744": {
+  "name": "Boeing 747-400",
+  "length": 70.66,
+  "span": 64.44
+ },
+ "B752": {
+  "name": "Boeing 757-200",
+  "length": 47.32,
+  "span": 38.05
+ },
+ "E35L": {
+  "name": "Embraer Legacy 600",
+  "length": 26.33,
+  "span": 21.17
  }
 }

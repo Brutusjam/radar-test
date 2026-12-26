@@ -15,9 +15,10 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Datenquellen: Positionen von adsb.fi und adsb.lol (Reserve), Routen von adsb.lol und adsbdb, QNH von aviationweather.gov | `app/sources.py` |
 | Simulierter Verkehr für Tests ohne Internet oder nachts | `app/demo.py` |
 | Typnamen, deutsche Städtenamen, Airline-Farben | `app/names.py` |
-| 39 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
+| 51 massstabsgetreue Profile, neutral, in Musterfarben und mit gezeichneten Liveries | `app/profiles/` |
 | Browser-Vorschau | `app/static/` |
 | Karte erzeugen | `tools/karte.py` |
+| Airliner und Businessjets nach Messpunkten zeichnen | `tools/jets.py` |
 | Liveries auf die Profile zeichnen | `tools/liveries.py` |
 | Verwandte Typen ableiten (Rumpf verlängern oder kürzen) | `tools/varianten.py` |
 | PC-12 aus dem Modellbauplan von Pilatus (PDF, mit Werkslivery) | `tools/pc12_plan.py` |

@@ -31,9 +31,13 @@ SCHEMES = ('NEUTRAL', 'SWR', 'EZY', 'DLH')
 # ('weg', a, b[, {...}]): das Stück von a bis b herausnehmen.
 # 'keep': Vieleck rechts von a, das beim vorderen Teil bleibt (Winglet, Flügelhinterkante).
 # ('leitwerk', x, y, f): alles hinter x oberhalb von y um den Faktor f höher.
+# ('ohne', Vieleck, ...): Striche des Grundprofils in diesen Flächen weglassen (Tür, die der Variante fehlt).
+# slope: So steil steigt der Rumpf im Grundprofil nach hinten an; ax: Hauptfahrwerk, bleibt auf dem Boden.
 # Hinterkante des 787-Flügels über dem Rumpf und Winglet der 737-800
 K789 = [(39.05, -6.5), (39.05, -8.12), (43.9, -8.12), (43.9, -7.7)]
 K738 = [(23.05, -2.2), (24.07, -2.8), (25.0, -4.3), (25.55, -5.25), (26.3, -5.25), (26.3, -40), (23.05, -40)]
+# Flügelspitze der 777 vor dem Rumpf
+K77W = [(47.10, -7.15), (47.10, -7.95), (49.40, -7.95), (49.40, -7.15)]
 
 VARIANTEN = {
     'E195': dict(base='E190', name='Embraer 195', length=38.65, span=28.72,
@@ -49,6 +53,12 @@ VARIANTEN = {
                  ops=[('weg', 9.84, 12.888), ('weg', 23.05, 25.59, {'keep': K738})]),
     'A332': dict(base='A333', name='Airbus A330-200', length=58.82, span=60.3,
                  ops=[('weg', 9.35, 12.55), ('weg', 43.0, 44.6), ('leitwerk', 48.0, -8.15, 1.0687)]),
+    # 777-200, -200ER, -200LR und Frachter: gleiche Länge, ohne die Tür über dem Flügel
+    'B772': dict(base='B77W', name='Boeing 777-200', length=63.73, span=60.93,
+                 ops=[('weg', 19.05, 24.38), ('weg', 47.10, 50.25, {'keep': K77W}), ('weg', 52.50, 54.15),
+                      ('ohne', [(32.25, -7.35), (33.65, -7.35), (33.65, -6.0), (32.25, -5.9)], [(32.25, -5.42), (33.65, -5.5), (33.65, -5.0), (32.25, -5.0)])]),
+    'CRJX': dict(base='CRJ9', name='Bombardier CRJ1000', length=39.13, span=26.18, slope=0.037, ax=19.77,
+                 ops=[('ein', 12.05, 1.622, {'tile': 0.811}), ('ein', 25.40, 1.28, {'tile': 0.64})]),
 }
 
 NUM = r'-?\d*\.?\d+(?:e-?\d+)?'
@@ -68,9 +78,16 @@ def inside(x, y, poly):
 
 
 class Plan:
-    def __init__(self, ops):
+    def __init__(self, ops, slope=0.0, ax=0.0):
         self.ops = sorted((o for o in ops if o[0] in ('ein', 'weg')), key=lambda o: o[1])
         self.fin = next((o for o in ops if o[0] == 'leitwerk'), None)
+        self.ohne = [p for o in ops if o[0] == 'ohne' for p in o[1:]]
+        self.slope, self.at = slope, 0.0
+        self.at = self.fx(ax) - ax
+
+    def dy(self, dx):
+        """Senkrechter Versatz eines um dx verschobenen Teils, damit der ansteigende Rumpf keine Stufe bekommt."""
+        return -self.slope * (dx - self.at)
 
     def fx(self, x, y=None):
         off = 0.0
@@ -92,7 +109,7 @@ class Plan:
         nx = self.fx(x, y)
         if self.fin and x > self.fin[1] and y < self.fin[2]:
             y = self.fin[2] + (y - self.fin[2]) * self.fin[3]
-        return nx, y
+        return nx, y + self.dy(nx - x)
 
     def removed(self, x0, x1):
         return any(o[0] == 'weg' and x0 >= o[1] and x1 <= o[2] for o in self.ops)
@@ -162,6 +179,10 @@ def map_path(d, plan, drop_inside=True):
     return ''.join(out)
 
 
+def shift_y(tag, dy):
+    return re.sub(r' y="(' + NUM + ')"', lambda m: f' y="{fmt(float(m[1]) + dy)}"', tag, count=1) if dy else tag
+
+
 def map_rect(tag, plan, windows=False):
     x = float(re.search(r' x="(' + NUM + ')"', tag)[1])
     w = float(re.search(r' width="(' + NUM + ')"', tag)[1])
@@ -173,6 +194,7 @@ def map_rect(tag, plan, windows=False):
         nx = plan.fx(x)
         nw = plan.fx(x + w) - nx
     tag = re.sub(r' x="' + NUM + '"', f' x="{fmt(nx)}"', tag, count=1)
+    tag = shift_y(tag, plan.dy(nx - x))
     return re.sub(r' width="' + NUM + '"', f' width="{fmt(nw)}"', tag, count=1)
 
 
@@ -192,7 +214,7 @@ def windows_group(inner, plan):
             if a - w <= x < a:  # Fenster des letzten Abstands vor a wiederholen
                 for j in range(1, round(L / w) + 1):
                     nx = plan.fx(x) + j * w
-                    out.append(re.sub(r' x="' + NUM + '"', f' x="{fmt(nx)}"', r, count=1))
+                    out.append(shift_y(re.sub(r' x="' + NUM + '"', f' x="{fmt(nx)}"', r, count=1), plan.dy(nx - x)))
     return ''.join(out)
 
 
@@ -202,7 +224,7 @@ def derive(code, spec, scheme):
     if not src.exists():
         return None
     s = src.read_text(encoding='utf-8')
-    plan = Plan(spec['ops'])
+    plan = Plan(spec['ops'], spec.get('slope', 0.0), spec.get('ax', 0.0))
     old_id, new_id = f'p{base.lower()}{scheme.lower()}', f'p{code.lower()}{scheme.lower()}'
     head, dim = s.split('<g stroke="#8b887f"', 1)
 
@@ -239,7 +261,7 @@ def derive(code, spec, scheme):
                 shape = f'<path d="M{" L".join(fmt(x) + " " + fmt(y) for x, y in area)}Z"></path>'
             clips.append(f'<clipPath id="{new_id}s{i}">{shape}</clipPath>')
             inner = img
-            for j, poly in enumerate(minus):
+            for j, poly in enumerate(minus + plan.ohne):
                 cid = f'{new_id}s{i}m{j}'
                 ring = 'M' + ' L'.join(fmt(x) + ' ' + fmt(y) for x, y in poly) + 'Z'
                 clips.append(f'<clipPath id="{cid}"><path d="M-100 -40H300V5H-100Z{ring}" clip-rule="evenodd"></path></clipPath>')
@@ -247,7 +269,7 @@ def derive(code, spec, scheme):
             if abs(sx - 1) > 1e-6:
                 tr = f'translate({fmt(dx + x0)} 0) scale({sx:.5f} 1) translate({fmt(-x0)} 0)'
             else:
-                tr = f'translate({fmt(dx)} 0)'
+                tr = f'translate({fmt(dx)} {fmt(plan.dy(dx))})'
             out.append(f'<g transform="{tr}"><g clip-path="url(#{new_id}s{i})">{inner}</g></g>')
         return ''.join(out)
     head = re.sub(r'<image [^>]*?(?:/>|></image>)', split_image, head, count=1)

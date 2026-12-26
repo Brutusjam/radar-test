@@ -157,6 +157,8 @@ PROFILE_BY_TYPE = {
     'DH8D': 'DH8D', 'PC24': 'PC24', 'EC45': 'H145', 'H145': 'H145',
     'BCS1': 'BCS1', 'E195': 'E195', 'B737': 'B737', 'B788': 'B788', 'B78X': 'B78X', 'A332': 'A332',
     'PC12': 'PC12', 'PC21': 'PC21', 'AS50': 'H125',
+    'B772': 'B772', 'B77L': 'B772', 'CRJX': 'CRJX', 'A388': 'A388', 'C56X': 'C56X', 'E55P': 'E55P', 'GLEX': 'GLEX', 'B763': 'B763', 'B764': 'B764',
+    'CL60': 'CL60', 'B744': 'B744', 'B752': 'B752', 'E35L': 'E35L',
     # Privatflugzeuge (tools/privatflugzeuge.py), nahe Verwandte teilen sich ein Profil
     'C150': 'C152', 'C152': 'C152', 'C172': 'C172', 'C182': 'C182', 'P28A': 'P28A', 'P28B': 'P28A', 'DV20': 'DV20',
     'DA40': 'DA40', 'DA42': 'DA42', 'SR20': 'SR22', 'SR22': 'SR22', 'S22T': 'SR22', 'DR40': 'DR40',
