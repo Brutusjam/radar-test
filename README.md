@@ -30,7 +30,7 @@ Die Karte ist ein schieferblaues Relief mit Kantonsgrenzen, Seen, Flüssen und S
 
 Die Detailansicht sagt, wohin man schauen muss, etwa «Im Westen, hoch am Himmel». Das rechnet der Server aus Richtung, Distanz und Höhe über dem Standort (`look_dir`, `look_up`). Auf dem Radar sind nur die nächsten fünf Flugzeuge beschriftet, die übrigen lassen sich antippen.
 
-Ist eine Minute lang kein Flugzeug näher als 30 km, wechselt das Display zur Tagesseite «Heute über Erstfeld»: Zahl der Überflüge, weitestes Reiseziel, grösstes Flugzeug und die letzten fünf Überflüge mit Logo und kleinem Flugzeug. Von Hand öffnet sie das Schild «RADAR» oben links. Als Überflug zählt, was näher als 15 km kommt; nach 10 Minuten Abwesenheit zählt dasselbe Flugzeug neu. Kommt ein Typ oder eine Airline zum ersten Mal so nahe, steht das in der Detailansicht. In den ersten sieben Tagen merkt sich der Server nur, was vorbeikommt, sonst wäre fast alles neu. Lückenlos zählt er nur mit `ALWAYS_POLL=1`.
+Ist eine Minute lang kein Flugzeug näher als 40 km, wechselt das Display zur Tagesseite «Heute über Erstfeld»: Zahl der Überflüge, weitestes Reiseziel, grösstes Flugzeug und die letzten fünf Überflüge mit Logo und kleinem Flugzeug. Von Hand öffnet sie das Schild «RADAR» oben links. Als Überflug zählt, was näher als 15 km kommt; nach 10 Minuten Abwesenheit zählt dasselbe Flugzeug neu. Kommt ein Typ oder eine Airline zum ersten Mal so nahe, steht das in der Detailansicht. In den ersten sieben Tagen merkt sich der Server nur, was vorbeikommt, sonst wäre fast alles neu. Lückenlos zählt er nur mit `ALWAYS_POLL=1`.
 
 Die Firmware für das Display liegt in [firmware/](firmware/README.md).
 

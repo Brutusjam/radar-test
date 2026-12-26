@@ -31,7 +31,7 @@ PROFILE_DIR = HERE / 'profiles'
 
 SITES = {
     'erstfeld': dict(name='Erstfeld', lat=46.8189, lon=8.6503, elev_m=472, metar='LSZH', radius_nm=40,
-                     near_km=15.0, hold_s=20, quiet_km=30.0, quiet_s=60, labels=5, include_heli=True,
+                     near_km=15.0, hold_s=20, quiet_km=40.0, quiet_s=60, labels=5, include_heli=True,
                      night_from='00:00', night_to='06:00', night_brightness=10, day_brightness=80),
 }
 
