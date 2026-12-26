@@ -334,3 +334,10 @@ def test_plane_only_all_profiles():
         assert 'Länge' not in svg and f'<g fill="{render.PERSON}">' not in svg, f.name
         x0, y0, x1, y1 = render._png(svg, 420, 125).getchannel('A').getbbox()
         assert x1 - x0 > 1.8 * (y1 - y0) and x1 - x0 > 200, f.name
+
+
+def test_row_bitmap_all_logos():
+    """Jedes Logo ergibt ein Zeilenbild, auch wenn resvg seine Höhe anders rundet als fit()."""
+    for f in (Path(render.__file__).parent / 'logos').glob('*.svg'):
+        data = render.row_bitmap(None, None, f.read_text(encoding='utf-8'), 'bin')
+        assert len(data) == 12 + 280 * 56 * 2, f.name
