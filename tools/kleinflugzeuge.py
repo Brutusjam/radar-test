@@ -1,12 +1,12 @@
-"""Zeichnet das Profil des Airbus H125 ohne Vorlage-Strichzeichnung.
+"""Zeichnet das Profil des Airbus H125 und liefert die Grundformen für jets.py und privatflugzeuge.py.
 
 Die PC-12 entsteht aus dem Modellbauplan von Pilatus, siehe tools/pc12_plan.py.
 
     .venv/Scripts/python.exe tools/kleinflugzeuge.py
 
-Alle Masse in Metern, x ab der Nase nach hinten, h über Boden. Die Umrisse folgen den
-Herstellermassen (Länge, Höhe, Rotor- und Propellerdurchmesser) und Seitenansichten auf
-Wikimedia Commons. Punkte mit 'c' sind Ecken, die übrigen werden weich verbunden.
+Der Umriss ist selbst gezeichnet und an einer Seitenansicht vermessen; die Vorlage liegt nicht im
+Repository. Die Funktionen rechnen in Metern, x ab der Nase nach hinten, h über Boden.
+Punkte mit 'c' sind Ecken, die übrigen werden weich verbunden.
 Stil und Farben wie bei den übrigen Profilen in app/profiles.
 """
 import json
@@ -104,60 +104,88 @@ def svg(code, spec, under, inside, over, scheme='NEUTRAL'):
     (PROFILES / f'{code}_{scheme}.svg').write_text(out, encoding='utf-8')
 
 
-# --- Airbus H125 (AS350 B3e): Rumpflänge 10,93 m, Höhe 3,14 m, Rotor 10,69 m, Heckrotor 1,86 m ----
+# --- Airbus H125 (AS350 B3e): Rumpflänge 10,93 m, Rotor 10,69 m, Heckrotor 1,86 m ----------------
+# Punkte in Pixeln der Vorlage (y nach unten), m() rechnet in Meter um.
+NOSE, GROUND, PX = 632, 935, (3519 - 632) / 10.93
+
+
+def m(x, y, *c):
+    return ((x - NOSE) / PX, (GROUND - y) / PX, *c)
+
+
+def M(pts):
+    return [m(*q) for q in pts]
+
+
+def rounded(pts, r):
+    """Vieleck mit runden Ecken, r in Pixeln."""
+    d = ''
+    for i, (x, y) in enumerate(pts):
+        ends = []
+        for u, v in (pts[i - 1], pts[(i + 1) % len(pts)]):
+            t = min(0.5, r / ((u - x) ** 2 + (v - y) ** 2) ** 0.5)
+            ends.append(m(x + (u - x) * t, y + (v - y) * t))
+        (ax, ah), (bx, bh), (cx, ch) = *ends, m(x, y)
+        d += f'{"L" if d else "M"}{fmt(ax)} {fmt(-ah)}Q{fmt(cx)} {fmt(-ch)} {fmt(bx)} {fmt(-bh)}'
+    return d + 'Z'
+
+
+FIN = [(3178, 437, 'c'), (3208, 437, 'c'), (3423, 128, 'c'), (3519, 128, 'c'), (3355, 485, 'c'), (3338, 531, 'c'), (3353, 700, 'c'),
+       (3303, 718, 'c'), (3251, 705, 'c'), (3178, 550, 'c')]
+COWL = [(1262, 332, 'c'), (1300, 270), (1345, 250), (1480, 247), (1700, 243), (1820, 250), (1866, 263, 'c'), (1893, 325), (1908, 405, 'c'),
+        (1838, 446, 'c'), (1610, 380), (1400, 346)]
 H125 = dict(
-    name='Airbus H125', length=10.93, span=10.69, extent=(-2.05, 11.18, 3.18), gloss=(2.6, 0.7),
-    fin_x=(9.7, 10.93), eng_h=(2.25, 2.75), reg=(7.0, 1.73, 0.22),
-    body=[(0, 1.28), (0.14, 1.72), (0.55, 2.1), (1.15, 2.33), (1.8, 2.42), (2.55, 2.46), (2.85, 2.6),
-          (3.3, 2.7), (4.25, 2.69), (4.75, 2.56, 'c'), (5.0, 2.34), (5.45, 2.14), (7.5, 2.08), (9.72, 2.03, 'c'),
-          (10.25, 2.55), (10.62, 3.0, 'c'), (10.93, 3.02, 'c'), (10.74, 2.4), (10.6, 1.98, 'c'), (10.68, 1.28, 'c'),
-          (10.45, 1.27, 'c'), (10.0, 1.78, 'c'), (7.5, 1.72), (5.6, 1.63), (4.95, 1.2), (4.3, 0.84), (3.6, 0.7),
-          (1.5, 0.67), (0.65, 0.78), (0.2, 0.98)],
+    name='Airbus H125', length=10.93, span=10.69, extent=(-2.25, 10.93, 3.32), gloss=(m(0, 332)[1], m(0, 772)[1]),
+    fin_x=(m(3178, 0)[0], 10.93), eng_h=(m(0, 446)[1], m(0, 243)[1]), reg=(*m(2160, 585), 0.25),
+    body=M([(632, 632), (650, 598), (718, 545, 'c'), (955, 362, 'c'), (1015, 339), (1085, 332, 'c'), *COWL[:9], (1990, 424, 'c'), (3033, 446, 'c'),
+            (3048, 436, 'c'), *FIN[1:5], (3425, 487), (3442, 500), (3425, 520), *FIN[5:], (2343, 628), (1928, 668, 'c'), (1700, 735),
+            (1500, 768), (1300, 773), (1040, 768), (800, 733), (700, 695), (650, 662)]),
 )
 
 
 def h125():
-    s = H125
-    fin = smooth([(9.72, 2.03, 'c'), (10.25, 2.55), (10.62, 3.0, 'c'), (10.93, 3.02, 'c'), (10.74, 2.4),
-                  (10.6, 1.98, 'c'), (10.68, 1.28, 'c'), (10.45, 1.27, 'c'), (10.0, 1.78, 'c')])
-    cowl = smooth([(2.85, 2.6), (3.3, 2.7), (4.25, 2.69), (4.75, 2.56, 'c'), (4.62, 2.3, 'c'), (2.9, 2.36, 'c')])
+    edge = 'stroke="#a8a59c" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"'
+
+    def poly(pts, fill, extra=''):
+        return f'<path d="{line(*M(pts))}Z" fill="{fill}" {extra}></path>'
+
+    fin, cowl = smooth(M(FIN)), smooth(M(COWL))
     glass = ''.join(f'<path d="{d}" fill="#2f3943"></path>' for d in (
-        smooth([(0.1, 1.32), (0.3, 1.82), (0.7, 2.15), (1.25, 2.3, 'c'), (1.32, 1.52, 'c'), (0.85, 1.3), (0.3, 1.18)]),
-        smooth([(0.3, 0.98), (0.65, 1.1), (1.05, 1.16, 'c'), (1.05, 0.86, 'c'), (0.6, 0.83)]),
-        smooth([(1.48, 1.56, 'c'), (1.48, 2.24, 'c'), (2.2, 2.29, 'c'), (2.24, 1.56, 'c')]),
-        smooth([(2.46, 1.6, 'c'), (2.46, 2.22, 'c'), (3.22, 2.24, 'c'), (3.2, 1.6, 'c')]),
+        rounded([(722, 548), (950, 370), (966, 380), (866, 577)], 10),                               # Frontscheibe
+        rounded([(975, 360), (1012, 340), (1066, 336), (1040, 358)], 8),                             # Dachfenster
+        rounded([(684, 642), (712, 602), (822, 597), (786, 716)], 26),                               # Bugfenster
+        rounded([(902, 566), (978, 404), (1088, 404), (1046, 566)], 34),
+        rounded([(860, 667), (876, 584), (1030, 584), (1014, 667)], 24),
+        rounded([(1090, 558), (1126, 406), (1312, 408), (1304, 554)], 24),
     ))
-    art = ' '.join([
-        smooth([(1.38, 0.72, 'c'), (1.38, 2.34, 'c'), (2.33, 2.39, 'c'), (2.33, 0.7, 'c')]),          # Pilotentür
-        smooth([(2.38, 0.7, 'c'), (2.38, 2.38, 'c'), (3.4, 2.4, 'c'), (3.4, 0.7, 'c')]),              # Schiebetür
-        line((4.0, 0.78), (4.05, 2.3)), line((5.45, 1.63), (5.45, 2.14)),                            # Gepäckraum, Heckausleger
-        line((9.72, 2.03), (10.0, 1.78)),
-    ])
+    art = ' '.join(line(*M(p)) for p in (
+        [(1330, 383), (1010, 383), (972, 398), (826, 682), (796, 730)], [(826, 685), (1285, 702)],   # Pilotentür
+        [(1125, 383), (1036, 690), (1032, 768)], [(1340, 383), (1340, 480), (1282, 702), (1312, 772)],
+        [(1355, 480), (1600, 480)], [(1300, 696), (1670, 690)], [(1610, 380), (1672, 470), (1672, 742)],
+        [(1928, 482), (1928, 668)], [(1928, 482), (3040, 490), (3178, 494)],                         # Heckausleger
+        [(2530, 486), (2530, 608)], [(3108, 492), (3108, 556)],
+    )) + rounded([(1730, 506), (1866, 506), (1876, 658), (1734, 688)], 8)                            # Gepäckraum
     inside = (f'<path d="{fin}" fill="#dcdad3"></path><path d="{fin}" fill="url(#@@ID@@f)"></path>'
-              f'<path d="{cowl}" fill="#ecebe5"></path><path d="{cowl}" fill="url(#@@ID@@e)"></path>'
-              f'<path d="{art}" {STROKE}></path>{glass}<g fill="#3a4651"></g>')
-    rotor = (f'<path d="{smooth([(3.28, 2.66, "c"), (3.3, 3.0, "c"), (3.42, 3.0, "c"), (3.44, 2.66, "c")])}" fill="#8d8a82"></path>'
-             f'<path d="{smooth([(-2.05, 2.9, "c"), (0.5, 2.96), (3.36, 3.0, "c"), (6.2, 2.96), (8.77, 2.9, "c"), (8.77, 2.86, "c"), (6.2, 2.9), (3.36, 2.93, "c"), (0.5, 2.9), (-2.05, 2.86, "c")])}" fill="#4a4844"></path>'
-             f'<path d="{smooth([(3.12, 2.94), (3.2, 3.1), (3.36, 3.14), (3.52, 3.1), (3.6, 2.94), (3.36, 2.9)])}" fill="#6f6c64"></path>')
-    hstab = smooth([(7.95, 2.0, 'c'), (8.3, 2.1), (8.8, 2.06, 'c'), (8.3, 1.96)])
-    plate = smooth([(8.42, 1.74, 'c'), (8.5, 2.44, 'c'), (8.76, 2.44, 'c'), (8.72, 1.76, 'c')])
-    tail_rotor = ('<circle cx="10.25" cy="-2.3" r="0.93" fill="#8d8a82" fill-opacity="0.12" stroke="#8d8a82" '
-                  'stroke-opacity="0.5" stroke-width="0.6" vector-effect="non-scaling-stroke"></circle>'
-                  f'<path d="{line((9.63, 1.68), (10.89, 2.94), (10.87, 2.96), (9.61, 1.7))}Z" fill="#4a4844" fill-opacity="0.75"></path>'
-                  f'<path d="{line((9.61, 2.9), (10.87, 1.64), (10.89, 1.66), (9.63, 2.92))}Z" fill="#4a4844" fill-opacity="0.75"></path>'
-                  '<circle cx="10.25" cy="-2.3" r="0.09" fill="#6f6c64"></circle>')
-    exhaust = smooth([(4.55, 2.32, 'c'), (5.02, 2.36), (5.06, 2.5, 'c'), (4.6, 2.55, 'c')])
-    skids = ''.join(f'<path d="{d}" fill="#8d8a82"></path>' for d in (
-        smooth([(0.55, 0.42, 'c'), (0.75, 0.12), (1.05, 0.0, 'c'), (4.7, 0.0, 'c'), (4.7, 0.08, 'c'),
-                (1.08, 0.08, 'c'), (0.82, 0.17), (0.63, 0.44, 'c')]),
-        line((1.42, 0.08), (1.6, 0.7), (1.7, 0.7), (1.52, 0.08)) + 'Z',
-        line((3.6, 0.08), (3.62, 0.7), (3.72, 0.7), (3.7, 0.08)) + 'Z',
-    ))
-    over = (f'<path d="{exhaust}" fill="#8d8a82"></path>'
-            f'<path d="{hstab}" fill="#fbfbf8" stroke="#a8a59c" stroke-width="0.8" vector-effect="non-scaling-stroke"></path>'
-            f'<path d="{plate}" fill="#dcdad3" stroke="#a8a59c" stroke-width="0.8" vector-effect="non-scaling-stroke"></path>'
-            + skids + rotor + tail_rotor)
-    svg('H125', s, '', inside, over)
+              f'<path d="{line(*M([(3430, 135), (3245, 484)]))} {line(*M([(3245, 531), (3296, 712)]))}" {STROKE}></path>'
+              f'<path d="{art}" {STROKE}></path>{glass}')
+    tail_rotor = (poly([(3140, 228), (3190, 232), (3168, 440), (3118, 400)], '#8d8a82')               # dreht hinter dem Ausleger
+                  + poly([(3118, 540), (3168, 540), (3150, 708), (3095, 708)], '#8d8a82'))
+    antennas = (f'<path d="{line(*M([(1115, 332), (1172, 202)]))} {line(*M([(2360, 628), (2440, 768)]))} {line(*M([(3303, 716), (3420, 760)]))}" '
+                'fill="none" stroke="#8d8a82" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"></path>')
+    legs = poly([(1268, 750), (1292, 750), (1290, 915), (1266, 915)], '#8d8a82') + poly([(1656, 700), (1682, 700), (1680, 915), (1654, 915)], '#8d8a82')
+    skids = (poly([(1000, 815), (1692, 815), (1692, 829), (1000, 829)], '#a5a299')                    # Trittstufe
+             + f'<path d="{smooth(M([(918, 812, "c"), (985, 852), (1075, 902), (1130, 911, "c"), (1795, 911, "c"), (1795, 935, "c"), (1115, 935, "c"), (1055, 922), (965, 868), (905, 832, "c")]))}" fill="#8d8a82"></path>')
+    exhaust = (f'<path d="{rounded([(1893, 330), (1975, 314), (2018, 318), (2022, 396), (1985, 408), (1906, 402)], 12)}" fill="#b9b6ad" {edge}></path>'
+               f'<path d="{rounded([(1984, 318), (2020, 320), (2022, 396), (1984, 402)], 14)}" fill="#6f6c64"></path>')
+    rotor = (poly([(1452, 250), (1464, 140), (1548, 140), (1560, 250)], '#8d8a82')
+             + poly([(50, 183), (1330, 116), (1330, 140), (50, 194)], '#4a4844') + poly([(1590, 100), (2318, 65), (2318, 76), (1590, 124)], '#4a4844')
+             + f'<path d="{rounded([(1318, 110), (1604, 92), (1604, 136), (1318, 152)], 14)}" fill="#6f6c64"></path>'
+             + f'<path d="{rounded([(1425, 76), (1490, 62), (1558, 72), (1540, 146), (1450, 150)], 14)}" fill="#5d5a53"></path>')
+    hstab = smooth(M([(2722, 528), (2745, 514), (2860, 510), (2886, 522), (2865, 538), (2750, 548)]))
+    over = (exhaust + f'<path d="{cowl}" fill="#ecebe5" {edge}></path><path d="{cowl}" fill="url(#ph125neutrale)"></path>'
+            f'<path d="{line(*M([(1340, 252), (1340, 338)]))} {line(*M([(1345, 330), (1610, 330)]))} {line(*M([(1610, 246), (1610, 380)]))}" {STROKE}></path>'
+            f'<path d="{hstab}" fill="#dcdad3" {edge}></path>' + legs + skids + rotor)
+    svg('H125', H125, tail_rotor + antennas, inside, over)
 
 
 def main():

@@ -23,7 +23,7 @@ Server und Browser-Vorschau für das 7-Zoll-Display (1024×600). Der Server holt
 | Verwandte Typen ableiten (Rumpf verlängern oder kürzen) | `tools/varianten.py` |
 | PC-12 aus dem Modellbauplan von Pilatus (PDF, mit Werkslivery) | `tools/pc12_plan.py` |
 | PC-21 aus dem Modellbauplan von Pilatus (PDF, Seitenansicht als Rasterbild) | `tools/pc21_plan.py` |
-| H125 ohne Vorlage zeichnen | `tools/kleinflugzeuge.py` |
+| H125 zeichnen | `tools/kleinflugzeuge.py` |
 | Privatflugzeuge (Cessna, Piper, Diamond, Cirrus, Robin) zeichnen | `tools/privatflugzeuge.py` |
 | Firmware des Displays | `firmware/` |
 
